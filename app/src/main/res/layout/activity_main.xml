@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wing_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- 머리말 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🪽 WingTap"
+            android:textColor="@color/wing_navy"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="0원으로 쓰는 안드로이드 AI 비서 · 말하거나 글씨로 시키면 화면을 보고 대신 눌러줘요"
+            android:textColor="@color/wing_sub"
+            android:textSize="13sp" />
+
+        <!-- 0. AI 비서 대화 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="💬 AI 비서에게 말 걸기"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="질문, 메모, 알림 요약, 예약 알림을 대화로 시켜 보세요. 무료 Gemini 키가 없어도 기본 명령·메모·요약은 동작해요."
+                android:textColor="@color/wing_sub"
+                android:textSize="12sp" />
+
+            <ScrollView
+                android:id="@+id/scrollChat"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_input"
+                android:padding="10dp">
+
+                <TextView
+                    android:id="@+id/tvChat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="3dp"
+                    android:text="🪽 WingTap: 안녕! 나는 WingTap이야.&#10;&quot;알림 요약해줘&quot;, &quot;10분 뒤에 물 마시라고 알려줘&quot;, &quot;메모해줘: 수학 숙제 12쪽&quot; 처럼 말해 봐!"
+                    android:textColor="@color/wing_text"
+                    android:textSize="13sp" />
+            </ScrollView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etChat"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input"
+                    android:hint="비서에게 할 말…"
+                    android:imeOptions="actionSend"
+                    android:inputType="text"
+                    android:maxLines="3"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="9dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="9dp"
+                    android:textColor="@color/wing_text"
+                    android:textColorHint="@color/wing_sub"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSendChat"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="6dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="14dp"
+                    android:paddingRight="14dp"
+                    android:text="보내기" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 1. 권한 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1. 권한 켜기"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvAccessibility"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="⬜ 접근성 서비스: 꺼짐"
+                android:textColor="@color/wing_warn"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAccessibility"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="접근성 권한 설정 열기 (WingTap 화면 조작)" />
+
+            <TextView
+                android:id="@+id/tvOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="⬜ 다른 앱 위에 표시: 꺼짐"
+                android:textColor="@color/wing_warn"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOverlayPermission"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="다른 앱 위에 표시 권한 열기" />
+
+            <TextView
+                android:id="@+id/tvNotificationAccess"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="⬜ 알림 접근: 꺼짐"
+                android:textColor="@color/wing_warn"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNotificationAccess"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="알림 접근 권한 설정 열기 (알림 모으기)" />
+
+            <TextView
+                android:id="@+id/tvRuntimePermissions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="⬜ 마이크 · 알림 권한: 꺼짐"
+                android:textColor="@color/wing_warn"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRuntimePermissions"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="마이크 · 알림 권한 허용하기" />
+        </LinearLayout>
+
+        <!-- 2. 플로팅 바 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2. 플로팅 조종 바"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="켜면 다른 앱 위에 조종 바가 떠요.\n🎤 말하기 · ⠿ 잡고 옮기기 · ▶ 실행 · ■ 중지 · ⚡기본 / 🤖AI 모드 토글"
+                android:textColor="@color/wing_sub"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOverlayToggle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="▶ 플로팅 바 켜기" />
+        </LinearLayout>
+
+        <!-- 3. 알림 요약 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3. 알림 모으기 · 요약"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvNotificationCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="모아둔 알림: 0개 · 최근 50개까지 보관"
+                android:textColor="@color/wing_sub"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSummarize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="🔔 알림 요약하기 (무료)" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShowNotifications"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="최근 알림 목록 보기" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearNotifications"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="모아둔 알림 비우기" />
+
+            <TextView
+                android:id="@+id/tvSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="3dp"
+                android:text=""
+                android:textColor="@color/wing_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 4. 예약 알림 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="4. 예약 알림 (리마인더)"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="예) &quot;10분 뒤에 물 마시라고 알려줘&quot; · &quot;오후 7시에 게임하라고 알려줘&quot; · &quot;내일 아침 8시에 가방 챙기기&quot;"
+                android:textColor="@color/wing_sub"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/etReminder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input"
+                android:hint="예: 10분 뒤에 물 마시라고 알려줘"
+                android:imeOptions="actionDone"
+                android:inputType="text"
+                android:paddingLeft="12dp"
+                android:paddingTop="10dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="10dp"
+                android:textColor="@color/wing_text"
+                android:textColorHint="@color/wing_sub"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddReminder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="⏰ 예약 알림 등록" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExactAlarm"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="⏱ 정확한 알람 권한 허용하기" />
+
+            <TextView
+                android:id="@+id/tvReminders"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="3dp"
+                android:text="예약된 알림이 없어요."
+                android:textColor="@color/wing_text"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearReminders"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="예약 알림 모두 지우기" />
+        </LinearLayout>
+
+        <!-- 5. Gemini 무료 API 키 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="5. 무료 Gemini API 키 (선택)"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="키가 없어도 0원 기본 모드로 동작해요. 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드, 알림 AI 요약, AI 대화가 열려요.\n무료 키 발급: aistudio.google.com/apikey (신용카드 필요 없음)"
+                android:textColor="@color/wing_sub"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/etApiKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input"
+                android:hint="AIza..."
+                android:inputType="textPassword"
+                android:paddingLeft="12dp"
+                android:paddingTop="10dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="10dp"
+                android:textColor="@color/wing_text"
+                android:textColorHint="@color/wing_sub"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSaveKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="💾 키 저장" />
+
+            <TextView
+                android:id="@+id/tvKeyStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="저장된 키 없음 · 지금은 0원 기본 모드로 동작해요"
+                android:textColor="@color/wing_warn"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 6. 사용법 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="사용법 한눈에"
+                android:textColor="@color/wing_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:text="① 권한 4개를 위에서부터 차례로 켜요.\n② '플로팅 바 켜기'를 누르면 화면 위에 🪽 바가 떠요.\n③ 기본 모드(⚡): &quot;유튜브 켜&quot;, &quot;크롬 켜&quot;, &quot;카톡 켜&quot;, &quot;설정 켜&quot;, &quot;뒤로 가&quot;, &quot;홈으로&quot;, &quot;위로 올려&quot;, &quot;아래로 내려&quot;, &quot;화면 꺼&quot;, &quot;입력 안녕&quot;\n④ AI 모드(🤖): 무료 Gemini 키를 넣으면 화면을 캡처해 Gemini가 좌표를 찾아 직접 눌러요. 터치 직전엔 화면 위에 동그라미와 말풍선이 떠요.\n⑤ &quot;알림 요약해줘&quot; — 모아둔 알림을 앱별·중요도별로 정리해 줘요.\n⑥ &quot;10분 뒤에 물 마시라고 알려줘&quot; — 시간이 되면 알림으로 알려줘요.\n⑦ 무료 Gemini 키가 없어도 ③⑤⑥과 메모는 모두 0원으로 동작해요."
+                android:textColor="@color/wing_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
