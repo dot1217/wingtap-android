@@ -89,9 +89,9 @@ object GeminiClient {
     private fun callWithModels(apiKey: String, body: String): Pair<Boolean, String> {
         var lastError = "알 수 없는 오류"
         for (model in MODELS) {
-            val url = BASE + model + ":generateContent?key=" + apiKey
+            val url = BASE + model + ":generateContent"
             try {
-                val (code, resp) = post(url, body)
+                val (code, resp) = post(url, apiKey, body)
                 if (code in 200..299) {
                     val text = extractText(resp)
                     if (text.isNotBlank()) return true to text
@@ -111,13 +111,14 @@ object GeminiClient {
         return false to lastError
     }
 
-    private fun post(url: String, body: String): Pair<Int, String> {
+    private fun post(url: String, apiKey: String, body: String): Pair<Int, String> {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15000
             readTimeout = 60000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("x-goog-api-key", apiKey.trim())
         }
         try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
