@@ -202,9 +202,9 @@ class OverlayService : Service() {
             refreshMode()
             if (next) {
                 if (Prefs.getApiKey(this).isBlank()) {
-                    setStatus("🔑 AI 모드에는 무료 Gemini 키가 필요해요. WingTap 앱에서 키를 넣어 주세요")
+                    setStatus("🔑 AI 모드에는 무료 Gemini 또는 Groq 키가 필요해요. WingTap 앱에서 키를 넣어 주세요")
                 } else {
-                    setStatus("🤖 AI 모드: 화면을 캡처해서 Gemini가 보고 눌러 줘요")
+                    setStatus("🤖 AI 모드: 화면을 캡처해서 ${GeminiClient.engineName(Prefs.getApiKey(this))}가 보고 눌러 줘요")
                 }
             } else {
                 setStatus("⚡ 기본 모드: 앱 실행·뒤로·스크롤·입력을 바로 해요")

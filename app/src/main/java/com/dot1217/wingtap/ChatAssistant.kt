@@ -87,10 +87,11 @@ object NotificationSummarizer {
         if (list.isEmpty()) return NotificationStore.offlineSummary(list)
         val key = Prefs.getApiKey(context)
         if (preferAi && key.isNotBlank()) {
+            val engine = GeminiClient.engineName(key)
             val (ok, body) = withContext(Dispatchers.IO) {
                 GeminiClient.generatePlain(key, buildPrompt(list))
             }
-            if (ok && body.isNotBlank()) return "🤖 Gemini 알림 요약\n\n" + body.trim()
+            if (ok && body.isNotBlank()) return "🤖 $engine 알림 요약\n\n" + body.trim()
             return "⚠️ AI 요약에 실패했어요 (${body.take(120)})\n0원 기본 요약으로 대신 정리했어요.\n\n" +
                 NotificationStore.offlineSummary(list)
         }
@@ -125,7 +126,7 @@ object ChatAssistant {
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" / \"메모 보여줘\" — 메모 저장·확인\n" +
             "· 🚀 \"유튜브 켜\", \"크롬 켜\", \"카톡 켜\", \"설정 켜\" — 앱 실행\n" +
             "· ⬅️ \"뒤로 가\", \"홈으로\", \"위로 올려\", \"아래로 내려\", \"화면 꺼\" — 폰 조종\n" +
-            "· 🤖 무료 Gemini 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!"
+            "· 🤖 무료 Gemini(AIza…/AQ.…) 또는 Groq(gsk_…) 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!"
 
     private fun offlineFallback(): String =
         "지금은 무료 Gemini 키가 없어서 오프라인으로 답하고 있어.\n" +
@@ -135,7 +136,7 @@ object ChatAssistant {
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" — 메모 저장\n" +
             "· 📋 \"메모 보여줘\" — 메모 확인\n" +
             "· 🚀 \"유튜브 켜\", \"뒤로 가\", \"위로 올려\" — 폰 조종\n" +
-            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 무료 Gemini API 키를 넣어 줘! (신용카드 필요 없어)"
+            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 무료 Gemini(AIza…/AQ.…) 또는 Groq(gsk_…) API 키를 넣어 줘! (신용카드 필요 없어)"
 
     private fun memoListText(ctx: Context): String {
         val notes = NotesStore.list(ctx)
@@ -251,9 +252,10 @@ object ChatAssistant {
                 if (hint.isNotBlank()) append(hint).append(" ")
                 append("\n\n시온: ").append(text)
             }
+            val engine = GeminiClient.engineName(key)
             val (ok, answer) = withContext(Dispatchers.IO) { GeminiClient.generatePlain(key, prompt) }
             if (ok && answer.isNotBlank()) return "🤖 $answer"
-            return "⚠️ Gemini와 연결이 안 됐어 (${answer.take(100)})\n오프라인으로 답할게.\n\n" + offlineFallback()
+            return "⚠️ ${engine}와 연결이 안 됐어 (${answer.take(100)})\n오프라인으로 답할게.\n\n" + offlineFallback()
         }
         return offlineFallback()
     }

@@ -24,9 +24,33 @@ object GeminiClient {
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
     private val MODELS = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
 
+    /** Groq (무료 키 gsk_... 로 시작) — OpenAI 호환 Chat Completions API */
+    const val GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+    const val GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
+    const val GROQ_TEXT_MODEL = "openai/gpt-oss-120b"
+    val GROQ_TEXT_MODELS = listOf(GROQ_TEXT_MODEL, "llama-3.3-70b-versatile")
+
+    /** gsk_ 로 시작하는 키는 Groq API 키로 자동 인식한다. */
+    fun isGroqKey(apiKey: String): Boolean = apiKey.trim().startsWith("gsk_")
+
+    /** 키 접두사로 어느 AI 엔진을 쓸지 정한다. (gsk_ → Groq, 그 외 → Gemini) */
+    fun engineName(apiKey: String): String = if (isGroqKey(apiKey)) "Groq" else "Gemini"
+
     /** Plain text request (chat / notification summary). Returns (success, textOrError). */
     fun generatePlain(apiKey: String, prompt: String): Pair<Boolean, String> {
-        if (apiKey.isBlank()) return false to "API 키 없음"
+        val key = apiKey.trim()
+        if (key.isBlank()) return false to "API 키 없음"
+        if (isGroqKey(key)) {
+            val body = JSONObject()
+                .put("model", GROQ_TEXT_MODEL)
+                .put(
+                    "messages",
+                    JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
+                )
+                .put("temperature", 0.3)
+                .put("max_completion_tokens", 1200)
+            return callGroqWithModels(key, body, GROQ_TEXT_MODELS)
+        }
         val body = JSONObject()
             .put(
                 "contents",
@@ -39,7 +63,7 @@ object GeminiClient {
             )
             .put("generationConfig", JSONObject().put("temperature", 0.3).put("maxOutputTokens", 1200))
             .toString()
-        return callWithModels(apiKey, body)
+        return callWithModels(key, body)
     }
 
     /** Vision multi-step request: screenshot + overall goal + history -> say + actions + done. */
@@ -52,7 +76,8 @@ object GeminiClient {
         maxSteps: Int = 6,
         memoryHint: String = ""
     ): GeminiResult {
-        if (apiKey.isBlank()) return GeminiResult("API 키가 없어요", emptyList())
+        val key = apiKey.trim()
+        if (key.isBlank()) return GeminiResult("API 키가 없어요", emptyList())
         val prompt = buildString {
             append("너는 안드로이드 스마트폰을 대신 조종하는 비서 'WingTap'이다.\n")
             append("첨부된 이미지는 지금 폰 화면 스크린샷이다. 사용자의 목표를 끝까지 이루기 위해 '이번 단계'에서 할 동작을 JSON 하나로만 답해라. 설명 문장 없이 JSON만 출력해라.\n")
@@ -84,12 +109,34 @@ object GeminiClient {
             append("- 답은 반드시 위 JSON 형식 하나만. 마크다운 코드블록 금지.\n")
             append("예시: {\"say\":\"유튜브를 열게요\",\"done\":false,\"actions\":[{\"type\":\"tap\",\"x\":...},{\"type\":\"wait\",\"ms\":1500}]}\n")
         }
+        val imageBase64 = bitmapToBase64Jpeg(screen)
+        if (isGroqKey(key)) {
+            // Groq 비전: image_url 에 data:image/jpeg;base64,... 전달
+            val content = JSONArray()
+                .put(JSONObject().put("type", "text").put("text", prompt))
+                .put(
+                    JSONObject().put("type", "image_url").put(
+                        "image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64,$imageBase64")
+                    )
+                )
+            val groqBody = JSONObject()
+                .put("model", GROQ_VISION_MODEL)
+                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                .put("temperature", 0.1)
+                .put("max_completion_tokens", 2048)
+                .put("response_format", JSONObject().put("type", "json_object"))
+            val (ok, text) = callGroqWithModels(key, groqBody, listOf(GROQ_VISION_MODEL))
+            if (!ok) return GeminiResult("⚠️ Groq 오류: ${text.take(160)}", emptyList())
+            return parseResult(text)
+                ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
+        }
         val parts = JSONArray()
         parts.put(JSONObject().put("text", prompt))
         parts.put(
             JSONObject().put(
                 "inline_data",
-                JSONObject().put("mime_type", "image/jpeg").put("data", bitmapToBase64Jpeg(screen))
+                JSONObject().put("mime_type", "image/jpeg").put("data", imageBase64)
             )
         )
         val body = JSONObject()
@@ -99,10 +146,83 @@ object GeminiClient {
                 JSONObject().put("temperature", 0.1).put("responseMimeType", "application/json")
             )
             .toString()
-        val (ok, text) = callWithModels(apiKey, body)
+        val (ok, text) = callWithModels(key, body)
         if (!ok) return GeminiResult("⚠️ Gemini 오류: ${text.take(160)}", emptyList())
         return parseResult(text)
             ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
+    }
+
+    /** Groq Chat Completions 호출. 모델을 순서대로 시도하고 (success, textOrError)를 돌려준다. */
+    private fun callGroqWithModels(apiKey: String, body: JSONObject, models: List<String>): Pair<Boolean, String> {
+        var lastError = "알 수 없는 오류"
+        for (model in models) {
+            try {
+                val payload = JSONObject(body.toString()).put("model", model).toString()
+                val (code, resp) = postGroq(GROQ_URL, apiKey, payload)
+                if (code in 200..299) {
+                    val text = extractGroqText(resp)
+                    if (text.isNotBlank()) return true to text
+                    lastError = "빈 응답"
+                    continue
+                }
+                lastError = "HTTP $code " + errorMessage(resp)
+                Log.w(TAG, "groq $model -> $lastError")
+                val low = lastError.lowercase()
+                val modelMissing = (code == 400 || code == 404) &&
+                    (low.contains("model_not_found") || low.contains("does not exist") || low.contains("not found") ||
+                        low.contains("decommissioned") || low.contains("no longer supported"))
+                if (modelMissing) continue
+                if (code == 404) continue
+                return false to lastError
+            } catch (e: Exception) {
+                lastError = e.message ?: e.javaClass.simpleName
+                Log.w(TAG, "groq $model failed", e)
+            }
+        }
+        return false to lastError
+    }
+
+    private fun postGroq(url: String, apiKey: String, body: String): Pair<Int, String> {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+        }
+        try {
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val resp = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            return code to resp
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun extractGroqText(resp: String): String {
+        return try {
+            val root = JSONObject(resp)
+            val choices = root.optJSONArray("choices") ?: return ""
+            val sb = StringBuilder()
+            for (i in 0 until choices.length()) {
+                val msg = choices.optJSONObject(i)?.optJSONObject("message") ?: continue
+                when (val content = msg.opt("content")) {
+                    is String -> sb.append(content)
+                    is JSONArray -> {
+                        for (j in 0 until content.length()) {
+                            val part = content.optJSONObject(j) ?: continue
+                            sb.append(part.optString("text"))
+                        }
+                    }
+                }
+            }
+            sb.toString().trim()
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     private fun callWithModels(apiKey: String, body: String): Pair<Boolean, String> {
@@ -189,12 +309,7 @@ object GeminiClient {
 
     private fun parseResult(text: String): GeminiResult? {
         return try {
-            var t = text.trim()
-            val start = t.indexOf('{')
-            val end = t.lastIndexOf('}')
-            if (start < 0 || end <= start) return null
-            t = t.substring(start, end + 1)
-            val root = JSONObject(t)
+            val root = extractJsonObject(text) ?: return null
             val say = root.optString("say").trim()
             val done = root.optBoolean("done", false) || root.optString("action").equals("done", true)
             val arr = root.optJSONArray("actions")
@@ -227,5 +342,61 @@ object GeminiClient {
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** 코드블록(```json … ```)·앞뒤 설명이 섞여도 파싱되는 JSON 객체를 꺼낸다. */
+    internal fun extractJsonObject(text: String): JSONObject? {
+        val s = text.trim()
+        if (s.isEmpty()) return null
+        val candidates = ArrayList<String>()
+        val fence = Regex("```(?:json|JSON)?\\s*(.*?)```", RegexOption.DOT_MATCHES_ALL)
+        for (m in fence.findAll(s)) {
+            val block = m.groupValues[1].trim()
+            if (block.isNotEmpty()) candidates.add(block)
+        }
+        var from = 0
+        while (true) {
+            val start = s.indexOf('{', from)
+            if (start < 0) break
+            val end = findBalancedEnd(s, start)
+            if (end < 0) {
+                from = start + 1
+            } else {
+                candidates.add(s.substring(start, end + 1))
+                from = end + 1
+            }
+        }
+        candidates.add(s)
+        for (c in candidates) {
+            try {
+                return JSONObject(c)
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun findBalancedEnd(s: String, start: Int): Int {
+        var depth = 0
+        var inStr = false
+        var esc = false
+        for (i in start until s.length) {
+            val ch = s[i]
+            if (inStr) {
+                if (esc) esc = false
+                else if (ch == '\\') esc = true
+                else if (ch == '"') inStr = false
+                continue
+            }
+            when (ch) {
+                '"' -> inStr = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return i
+                }
+            }
+        }
+        return -1
     }
 }

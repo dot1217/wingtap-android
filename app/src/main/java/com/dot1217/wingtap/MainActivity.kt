@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         cbAiMode.setOnCheckedChangeListener { _, checked ->
             if (checked && Prefs.getApiKey(this).isBlank()) {
                 cbAiMode.isChecked = false
-                toast("무료 Gemini API 키를 먼저 넣어 주세요")
+                toast("무료 Gemini 또는 Groq API 키를 먼저 넣어 주세요")
                 selectTab(2)
             } else {
                 Prefs.setGeminiMode(this, checked)
@@ -233,16 +233,18 @@ class MainActivity : AppCompatActivity() {
         tvNotificationCount.text = "모아둔 알림: ${count}개 · 최근 50개까지 보관"
 
         val key = Prefs.getApiKey(this)
+        val engine = GeminiClient.engineName(key)
         tvKeyStatus.text = if (key.isBlank()) {
-            "저장된 키 없음 · 지금은 0원 기본 모드로 동작해요"
+            "저장된 키 없음 · 지금은 0원 기본 모드로 동작해요 (Gemini AIza…/AQ.… · Groq gsk_…)"
         } else {
-            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 무료 Gemini AI 모드 사용 가능"
+            val modelInfo = if (GeminiClient.isGroqKey(key)) "비전 qwen/qwen3.8-27b · 텍스트 gpt-oss-120b" else "gemini-2.5-flash"
+            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 엔진: $engine ($modelInfo) · 무료 AI 모드 사용 가능"
         }
         tvKeyStatus.setTextColor(ContextCompat.getColor(this, if (key.isBlank()) R.color.wing_warn else R.color.wing_ok))
 
         val aiOn = Prefs.isGeminiMode(this) && key.isNotBlank()
         tvAiMode.text = if (aiOn) {
-            "지금 모드: 🤖 AI 모드 — 명령하면 화면을 보고 최대 ${CommandProcessor.MAX_AI_STEPS}단계까지 이어서 조종해요"
+            "지금 모드: 🤖 AI 모드 ($engine) — 명령하면 화면을 보고 최대 ${CommandProcessor.MAX_AI_STEPS}단계까지 이어서 조종해요"
         } else {
             "지금 모드: ⚡ 기본(오프라인) 모드 — 말로 하면 앱 실행·검색·폰 조종을 0원으로 해요"
         }
@@ -444,10 +446,18 @@ class MainActivity : AppCompatActivity() {
     private fun saveKey() {
         val key = etApiKey.text?.toString()?.trim().orEmpty()
         Prefs.setApiKey(this, key)
-        if (key.isNotBlank() && !key.startsWith("AIza") && !key.startsWith("AQ.")) {
-            toast("저장했어요. 다만 Gemini 키는 보통 AIza… 또는 AQ.… 로 시작해요 — 발급받은 키를 확인해 보세요")
+        val isGemini = key.startsWith("AIza") || key.startsWith("AQ.")
+        val isGroq = GeminiClient.isGroqKey(key)
+        if (key.isNotBlank() && !isGemini && !isGroq) {
+            toast("저장했어요. 다만 키는 Gemini(AIza… / AQ.…) 또는 Groq(gsk_…) 로 시작해요 — 발급받은 키를 확인해 보세요")
         } else {
-            toast(if (key.isBlank()) "키를 지웠어요. 0원 기본 모드로 동작해요" else "무료 Gemini API 키를 저장했어요 ✅")
+            toast(
+                when {
+                    key.isBlank() -> "키를 지웠어요. 0원 기본 모드로 동작해요"
+                    isGroq -> "무료 Groq API 키를 저장했어요 ✅"
+                    else -> "무료 Gemini API 키를 저장했어요 ✅"
+                }
+            )
         }
         if (key.isBlank() && cbAiMode.isChecked) {
             cbAiMode.isChecked = false
