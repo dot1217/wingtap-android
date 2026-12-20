@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WingTap</string>
+    <string name="accessibility_service_label">WingTap 화면 조작</string>
+    <string name="accessibility_service_description">WingTap이 화면을 캡처하고, 대신 터치·스와이프·뒤로 가기·텍스트 입력을 실행하려면 이 접근성 서비스가 필요합니다. 화면 내용은 폰 밖으로 나가지 않으며, 무료 Gemini 키를 넣은 AI 모드에서만 명령을 처리할 때 Gemini로 전송됩니다.</string>
+    <string name="notification_listener_label">WingTap 알림 모으기</string>
+
+    <color name="wing_navy">#101828</color>
+    <color name="wing_teal">#0E9F8A</color>
+    <color name="wing_mint">#D9F7F1</color>
+    <color name="wing_bg">#F4F7FB</color>
+    <color name="wing_card">#FFFFFF</color>
+    <color name="wing_stroke">#C9D4E3</color>
+    <color name="wing_text">#182230</color>
+    <color name="wing_sub">#5B6B7F</color>
+    <color name="wing_warn">#B54708</color>
+    <color name="wing_ok">#067647</color>
+
+    <style name="Theme.WingTap" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/wing_teal</item>
+        <item name="android:statusBarColor">@color/wing_navy</item>
+        <item name="android:windowBackground">@color/wing_bg</item>
+    </style>
+</resources>
