@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
@@ -45,6 +46,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etApiKey: EditText
     private lateinit var tvKeyStatus: TextView
 
+    private lateinit var panelAssistant: View
+    private lateinit var panelAlerts: View
+    private lateinit var panelSettings: View
+    private lateinit var tabBtnAssistant: Button
+    private lateinit var tabBtnAlerts: Button
+    private lateinit var tabBtnSettings: Button
+    private lateinit var scrollMain: ScrollView
+    private lateinit var tvMemory: TextView
+    private lateinit var cbAiMode: CheckBox
+    private lateinit var tvAiMode: TextView
+
+    private var currentTab = 0
+
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = object : Runnable {
         override fun run() {
@@ -74,6 +88,21 @@ class MainActivity : AppCompatActivity() {
         etApiKey = findViewById(R.id.etApiKey)
         tvKeyStatus = findViewById(R.id.tvKeyStatus)
 
+        panelAssistant = findViewById(R.id.panelAssistant)
+        panelAlerts = findViewById(R.id.panelAlerts)
+        panelSettings = findViewById(R.id.panelSettings)
+        tabBtnAssistant = findViewById(R.id.tabBtnAssistant)
+        tabBtnAlerts = findViewById(R.id.tabBtnAlerts)
+        tabBtnSettings = findViewById(R.id.tabBtnSettings)
+        scrollMain = findViewById(R.id.scrollMain)
+        tvMemory = findViewById(R.id.tvMemory)
+        cbAiMode = findViewById(R.id.cbAiMode)
+        tvAiMode = findViewById(R.id.tvAiMode)
+
+        tabBtnAssistant.setOnClickListener { selectTab(0) }
+        tabBtnAlerts.setOnClickListener { selectTab(1) }
+        tabBtnSettings.setOnClickListener { selectTab(2) }
+
         findViewById<Button>(R.id.btnAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -101,6 +130,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnExactAlarm).setOnClickListener { requestExactAlarm() }
         findViewById<Button>(R.id.btnClearReminders).setOnClickListener { clearAllReminders() }
         findViewById<Button>(R.id.btnSaveKey).setOnClickListener { saveKey() }
+        findViewById<Button>(R.id.btnClearMemory).setOnClickListener {
+            CommandMemory.clear(this)
+            refreshMemory()
+            toast("기억한 명령을 모두 지웠어요")
+        }
         btnSendChat.setOnClickListener { sendChat() }
         etChat.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -119,9 +153,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // 빠른 예시 칩 → 입력창에 채우고 바로 보내기
+        val chips = listOf(
+            R.id.chip1 to "유튜브 켜서 영상 틀어줘",
+            R.id.chip2 to "알림 요약해줘",
+            R.id.chip3 to "10분 뒤에 물 마시라고 알려줘",
+            R.id.chip4 to "메모해줘: 수학 숙제 12쪽"
+        )
+        for ((id, text) in chips) {
+            findViewById<Button>(id).setOnClickListener {
+                etChat.setText(text)
+                sendChat()
+            }
+        }
+
+        cbAiMode.isChecked = Prefs.isGeminiMode(this)
+        cbAiMode.setOnCheckedChangeListener { _, checked ->
+            if (checked && Prefs.getApiKey(this).isBlank()) {
+                cbAiMode.isChecked = false
+                toast("무료 Gemini API 키를 먼저 넣어 주세요")
+                selectTab(2)
+            } else {
+                Prefs.setGeminiMode(this, checked)
+                refreshStatus()
+            }
+        }
+
         etApiKey.setText(Prefs.getApiKey(this))
         ReminderScheduler.ensureChannel(this)
         refreshReminders()
+        refreshMemory()
+        selectTab(Prefs.getTab(this))
     }
 
     override fun onResume() {
@@ -132,6 +194,22 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         refreshHandler.removeCallbacks(refreshRunnable)
+    }
+
+    // ------------------------------------------------------------------
+    // 탭 (💬 비서 / 🔔 알림·예약 / ⚙️ 설정)
+    // ------------------------------------------------------------------
+
+    private fun selectTab(tab: Int) {
+        currentTab = tab.coerceIn(0, 2)
+        Prefs.setTab(this, currentTab)
+        panelAssistant.visibility = if (currentTab == 0) View.VISIBLE else View.GONE
+        panelAlerts.visibility = if (currentTab == 1) View.VISIBLE else View.GONE
+        panelSettings.visibility = if (currentTab == 2) View.VISIBLE else View.GONE
+        tabBtnAssistant.alpha = if (currentTab == 0) 1.0f else 0.5f
+        tabBtnAlerts.alpha = if (currentTab == 1) 1.0f else 0.5f
+        tabBtnSettings.alpha = if (currentTab == 2) 1.0f else 0.5f
+        scrollMain.post { scrollMain.scrollTo(0, 0) }
     }
 
     // ------------------------------------------------------------------
@@ -162,7 +240,33 @@ class MainActivity : AppCompatActivity() {
         }
         tvKeyStatus.setTextColor(ContextCompat.getColor(this, if (key.isBlank()) R.color.wing_warn else R.color.wing_ok))
 
+        val aiOn = Prefs.isGeminiMode(this) && key.isNotBlank()
+        tvAiMode.text = if (aiOn) {
+            "지금 모드: 🤖 AI 모드 — 명령하면 화면을 보고 최대 ${CommandProcessor.MAX_AI_STEPS}단계까지 이어서 조종해요"
+        } else {
+            "지금 모드: ⚡ 기본(오프라인) 모드 — 말로 하면 앱 실행·검색·폰 조종을 0원으로 해요"
+        }
+        try {
+            if (cbAiMode.isChecked != Prefs.isGeminiMode(this)) cbAiMode.isChecked = Prefs.isGeminiMode(this)
+        } catch (_: Exception) {
+        }
+
         refreshReminders()
+        refreshMemory()
+    }
+
+    private fun refreshMemory() {
+        val list = CommandMemory.list(this)
+        if (list.isEmpty()) {
+            tvMemory.text = "아직 기억한 명령이 없어요. 명령이 성공하면 여기에 저절로 쌓여요."
+            return
+        }
+        val sb = StringBuilder("🧠 기억한 명령 ${list.size}개\n")
+        for (e in list.take(15)) {
+            sb.append("· ").append(e.command).append(" (").append(e.count).append("번)\n")
+        }
+        sb.append("\n💬 비서 탭에서 \"다시 해줘\"라고 하면 마지막 성공 명령을 다시 실행해요.")
+        tvMemory.text = sb.toString().trim()
     }
 
     private fun setState(tv: TextView, on: Boolean, label: String, desc: String) {
@@ -243,6 +347,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             if (!Settings.canDrawOverlays(this)) {
                 toast("'다른 앱 위에 표시' 권한을 먼저 켜 주세요")
+                selectTab(2)
                 startActivity(
                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 )
@@ -339,10 +444,14 @@ class MainActivity : AppCompatActivity() {
     private fun saveKey() {
         val key = etApiKey.text?.toString()?.trim().orEmpty()
         Prefs.setApiKey(this, key)
-        if (key.isNotBlank() && !key.startsWith("AIza")) {
-            toast("저장했어요. 다만 Gemini 키는 보통 AIza로 시작해요 — 발급받은 키를 확인해 보세요")
+        if (key.isNotBlank() && !key.startsWith("AIza") && !key.startsWith("AQ.")) {
+            toast("저장했어요. 다만 Gemini 키는 보통 AIza… 또는 AQ.… 로 시작해요 — 발급받은 키를 확인해 보세요")
         } else {
             toast(if (key.isBlank()) "키를 지웠어요. 0원 기본 모드로 동작해요" else "무료 Gemini API 키를 저장했어요 ✅")
+        }
+        if (key.isBlank() && cbAiMode.isChecked) {
+            cbAiMode.isChecked = false
+            Prefs.setGeminiMode(this, false)
         }
         refreshStatus()
     }

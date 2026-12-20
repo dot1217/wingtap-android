@@ -17,7 +17,7 @@ sealed class UiAction {
     data class Wait(val ms: Long) : UiAction()
 }
 
-data class GeminiResult(val say: String, val actions: List<UiAction>)
+data class GeminiResult(val say: String, val actions: List<UiAction>, val done: Boolean = false)
 
 object GeminiClient {
     private const val TAG = "WingTapGemini"
@@ -42,12 +42,29 @@ object GeminiClient {
         return callWithModels(apiKey, body)
     }
 
-    /** Vision request: screenshot + user command -> say + actions. */
-    fun visionCommand(apiKey: String, command: String, screen: Bitmap): GeminiResult {
+    /** Vision multi-step request: screenshot + overall goal + history -> say + actions + done. */
+    fun visionCommand(
+        apiKey: String,
+        command: String,
+        screen: Bitmap,
+        history: List<String> = emptyList(),
+        step: Int = 1,
+        maxSteps: Int = 6,
+        memoryHint: String = ""
+    ): GeminiResult {
         if (apiKey.isBlank()) return GeminiResult("API 키가 없어요", emptyList())
         val prompt = buildString {
             append("너는 안드로이드 스마트폰을 대신 조종하는 비서 'WingTap'이다.\n")
-            append("첨부된 이미지는 지금 폰 화면 스크린샷이다. 사용자의 명령을 수행하기 위한 동작을 JSON 하나로만 답해라. 설명 문장 없이 JSON만 출력해라.\n")
+            append("첨부된 이미지는 지금 폰 화면 스크린샷이다. 사용자의 목표를 끝까지 이루기 위해 '이번 단계'에서 할 동작을 JSON 하나로만 답해라. 설명 문장 없이 JSON만 출력해라.\n")
+            append("전체 목표: ").append(command).append("\n")
+            append("현재 단계: ").append(step).append(" / ").append(maxSteps).append("\n")
+            if (history.isEmpty()) {
+                append("지금까지 한 동작: (아직 없음)\n")
+            } else {
+                append("지금까지 한 동작:\n")
+                for (h in history.takeLast(8)) append("- ").append(h).append("\n")
+            }
+            if (memoryHint.isNotBlank()) append(memoryHint).append("\n")
             append("좌표는 화면 전체 기준 0~1000 정수로 정규화한다. (0,0)=왼쪽 위, (1000,1000)=오른쪽 아래.\n")
             append("출력 형식: {\"say\":\"사용자에게 할 짧은 한국어 한마디\",\"actions\":[...]}\n")
             append("가능한 action:\n")
@@ -58,12 +75,14 @@ object GeminiClient {
             append("{\"type\":\"back\"} {\"type\":\"home\"} {\"type\":\"recents\"}\n")
             append("{\"type\":\"wait\",\"ms\":1000}\n")
             append("규칙:\n")
-            append("- actions는 최대 5개.\n")
-            append("- 앱을 여는 등 화면이 바뀔 동작 뒤에는 {\"type\":\"wait\",\"ms\":1200}을 넣는다.\n")
+            append("- 전체 목표를 다 끝냈으면 {\"say\":\"다 했어요!\",\"done\":true,\"actions\":[]} 로 답해라. 아직 할 일이 남았으면 \"done\":false.\n")
+            append("- actions는 이번 단계에서 실행할 동작 1~5개.\n")
+            append("- 앱을 여는 등 화면이 바뀔 동작 뒤에는 {\"type\":\"wait\",\"ms\":1500}을 넣는다.\n")
             append("- 글자를 입력해야 하면 먼저 입력창을 tap하고 wait를 넣은 다음 text를 넣는다.\n")
             append("- 화면에서 확실히 보이지 않는 것은 누르지 마라. 못 찾았으면 say로 설명만 해라.\n")
+            append("- 같은 동작을 반복하지 마라. 지금까지 한 동작을 보고 다음 단계로 나아가라.\n")
             append("- 답은 반드시 위 JSON 형식 하나만. 마크다운 코드블록 금지.\n")
-            append("사용자 명령: ").append(command)
+            append("예시: {\"say\":\"유튜브를 열게요\",\"done\":false,\"actions\":[{\"type\":\"tap\",\"x\":...},{\"type\":\"wait\",\"ms\":1500}]}\n")
         }
         val parts = JSONArray()
         parts.put(JSONObject().put("text", prompt))
@@ -177,6 +196,7 @@ object GeminiClient {
             t = t.substring(start, end + 1)
             val root = JSONObject(t)
             val say = root.optString("say").trim()
+            val done = root.optBoolean("done", false) || root.optString("action").equals("done", true)
             val arr = root.optJSONArray("actions")
             val actions = ArrayList<UiAction>()
             if (arr != null) {
@@ -203,7 +223,7 @@ object GeminiClient {
                     }
                 }
             }
-            GeminiResult(say, actions)
+            GeminiResult(say.ifBlank { if (done) "다 했어요!" else "" }, actions, done)
         } catch (_: Exception) {
             null
         }

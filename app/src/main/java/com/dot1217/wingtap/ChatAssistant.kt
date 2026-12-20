@@ -54,6 +54,12 @@ object IntentDetector {
         val cue = listOf("알려", "리마인", "깨워", "알람", "맞춰", "알림해", "알림줘", "시켜줘", "시켜").any { s.contains(it) }
         return cue && ReminderParser.parse(raw) != null
     }
+
+    /** "다시 해줘" / "아까 그거" 처럼 마지막 성공 명령을 되풀이하는 말. */
+    fun isRepeat(raw: String): Boolean {
+        val s = raw.replace(" ", "").lowercase().trimEnd('.', '!', '?', '~')
+        return s in setOf("다시해줘", "다시해", "또해줘", "다시한번", "아까그거", "아까그거다시", "방금그거", "방금그거다시", "이전명령", "마지막명령")
+    }
 }
 
 object NotificationSummarizer {
@@ -142,10 +148,37 @@ object ChatAssistant {
         return sb.toString().trim()
     }
 
+    private fun memoryText(ctx: Context): String {
+        val list = CommandMemory.list(ctx)
+        if (list.isEmpty()) return "🧠 아직 기억한 명령이 없어요. 명령이 성공하면 여기에 차곡차곡 기억해 둘게!"
+        val sb = StringBuilder("🧠 기억한 명령 ${list.size}개\n")
+        for (e in list.take(15)) sb.append("· ").append(e.command).append(" (").append(e.count).append("번)\n")
+        sb.append("\n\"다시 해줘\"라고 하면 마지막 성공 명령을 다시 실행해!")
+        return sb.toString().trim()
+    }
+
     suspend fun reply(ctx: Context, userText: String): String {
         val text = userText.trim()
         if (text.isEmpty()) return ""
         val squash = text.replace(" ", "").lowercase()
+
+        // 0) "다시 해줘" → 마지막 성공 명령을 로컬 기억에서 꺼내 다시 실행
+        if (IntentDetector.isRepeat(text)) {
+            val last = CommandMemory.last(ctx)
+            if (last == null) return "🔁 아직 기억한 성공 명령이 없어요. 한 번 성공한 명령을 기억해 둘게!"
+            val again = CommandProcessor.runBasic(ctx, last.command)
+            return if (again != null) {
+                if (!again.startsWith("⚠")) CommandMemory.remember(ctx, last.command)
+                "🔁 기억한 명령을 다시 실행했어! (${last.command})\n$again"
+            } else {
+                "🔁 마지막 성공 명령은 \"${last.command}\" 이었어. 그대로 다시 말해 주면 실행할게!"
+            }
+        }
+
+        // 0-b) 기억한 명령/기록 보여 주기
+        if (squash.contains("기억한명령") || squash.contains("기억보여") || squash.contains("명령기록") || squash.contains("최근명령") || squash.contains("기억목록")) {
+            return memoryText(ctx)
+        }
 
         // 1) 예약 알림
         if (IntentDetector.isReminder(text)) {
@@ -189,9 +222,21 @@ object ChatAssistant {
                 return "천만에! 또 필요하면 불러 줘 ㅎㅎ"
         }
 
-        // 5) 폰 조종 기본 명령 (앱 실행·뒤로·홈·스크롤·입력)
+        // 5) 폰 조종 기본 명령 (앱 실행·뒤로·홈·스크롤·입력) — 복합 명령은 순서대로 실행
+        val parts = CommandProcessor.splitCompound(text)
+        if (parts.size > 1) {
+            val lines = ArrayList<String>()
+            for (p in parts) {
+                lines.add(CommandProcessor.runBasic(ctx, p) ?: "❓ '$p' — 아직 모르는 명령이에요")
+            }
+            if (lines.none { it.contains("❓") || it.contains("⚠") }) CommandMemory.remember(ctx, text)
+            return lines.joinToString("\n")
+        }
         val basic = CommandProcessor.runBasic(ctx, text)
-        if (basic != null) return basic
+        if (basic != null) {
+            if (!basic.startsWith("⚠")) CommandMemory.remember(ctx, text)
+            return basic
+        }
 
         // 6) Gemini 키가 있으면 대화
         val key = Prefs.getApiKey(ctx)
@@ -201,8 +246,10 @@ object ChatAssistant {
                 append("이 대화는 시온이의 WingTap 앱 채팅창에서 온 거야. 이모지도 가끔 섞어. ")
                 append("알림 요약, 예약 알림 등록, 메모 저장은 앱이 직접 처리하니 너는 일반 질문에 답하면 돼. ")
                 append("지금 시각: ").append(SimpleDateFormat("yyyy년 M월 d일 (E) a h:mm", Locale.KOREA).format(Date())).append(". ")
-                append("최근 모아둔 알림 수: ").append(NotificationStore.snapshot(ctx).size).append("개.\n\n")
-                append("시온: ").append(text)
+                append("최근 모아둔 알림 수: ").append(NotificationStore.snapshot(ctx).size).append("개. ")
+                val hint = CommandMemory.promptHint(ctx)
+                if (hint.isNotBlank()) append(hint).append(" ")
+                append("\n\n시온: ").append(text)
             }
             val (ok, answer) = withContext(Dispatchers.IO) { GeminiClient.generatePlain(key, prompt) }
             if (ok && answer.isNotBlank()) return "🤖 $answer"

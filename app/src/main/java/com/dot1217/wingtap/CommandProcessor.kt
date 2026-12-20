@@ -3,6 +3,7 @@ package com.dot1217.wingtap
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +17,9 @@ import kotlinx.coroutines.withContext
 object CommandProcessor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var currentJob: Job? = null
+
+    /** AI(멀티스텝) 최대 단계 */
+    const val MAX_AI_STEPS = 6
 
     @Volatile
     var statusListener: ((String) -> Unit)? = null
@@ -46,6 +50,18 @@ object CommandProcessor {
         currentJob?.cancel()
         val ctx = context.applicationContext
 
+        // 0) "다시 해줘" / "아까 그거" → 마지막으로 성공한 명령(로컬 기억)을 재실행
+        if (IntentDetector.isRepeat(cmd)) {
+            val last = CommandMemory.last(ctx)
+            if (last == null) {
+                status("🔁 아직 기억한 성공 명령이 없어요. 한 번 성공한 명령부터 기억해요")
+                return
+            }
+            status("🔁 기억한 명령을 다시 실행: ${last.command}")
+            run(context, last.command, geminiMode)
+            return
+        }
+
         // 1) 알림 요약: 무료 (키 있으면 Gemini, 없으면 오프라인 정리)
         if (IntentDetector.isNotificationSummary(cmd)) {
             currentJob = scope.launch {
@@ -66,13 +82,26 @@ object CommandProcessor {
             return
         }
 
-        // 3) Gemini AI 모드가 켜져 있고 키가 있으면 화면을 보고 조종
+        // 3) Gemini AI 모드가 켜져 있고 키가 있으면 화면을 보고 멀티스텝으로 조종
         val key = Prefs.getApiKey(ctx)
         val useGemini = geminiMode && key.isNotBlank()
         if (!useGemini) {
+            // 3-a) 기본 오프라인 모드: 복합 명령이면 순서대로 실행
+            val parts = splitCompound(cmd)
+            if (parts.size > 1) {
+                currentJob = scope.launch { runCompoundBasic(ctx, parts) }
+                return
+            }
             val basic = runBasic(ctx, cmd)
             if (basic != null) {
+                if (isSuccess(basic)) CommandMemory.remember(ctx, cmd)
                 status(basic)
+                return
+            }
+            // 기억해 둔 비슷한 성공 명령이 있으면 힌트로 알려 준다
+            val similar = CommandMemory.findSimilar(ctx, cmd)
+            if (similar != null && similar.command != cmd) {
+                status("❓ \"$cmd\" — 모르는 명령이에요. 기억한 \"${similar.command}\" 을(를) 말해 보세요")
                 return
             }
             if (key.isBlank()) {
@@ -85,26 +114,129 @@ object CommandProcessor {
         currentJob = scope.launch { runVision(ctx, key, cmd) }
     }
 
+    private fun isSuccess(msg: String): Boolean =
+        !msg.startsWith("⚠") && !msg.startsWith("❓") && !msg.contains("찾지 못했어요") && !msg.contains("못 했어요")
+
+    // ---------------------------------------------------------------------
+    // 복합 명령 분리 ("유튜브 켜서 / 들어가서 / 틀어줘", "하고, 다음에, 그리고, ,")
+    // ---------------------------------------------------------------------
+
+    private val softConnector = Regex(
+        "\\s*(?:,|，|그\\s*리고|그\\s*다음(?:에)?|다음\\s*에|이어서|한\\s*다음(?:에)?|한\\s*뒤(?:에)?|후에|그\\s*후(?:에)?)\\s*"
+    )
+
+    // "켜서", "들어가서", "검색하고", "눌러서" 처럼 동작이 이어지는 어미 뒤에서 나눈다. (뒤에 공백이 있을 때만)
+    private val verbConnector = Regex(
+        "(?:들어가서|들어가고|검색해서|검색하고|입력해서|입력하고|실행해서|실행하고|열어서|열고|틀어서|틀고|켜서|켜고|눌러서|누르고|찾아서|찾고|가서|가고|보고|놓고|해서|하고)(?=\\s)"
+    )
+
+    /** "유튜브 켜서 어떤 채널 들어가서 최근 영상 틀어줘" 같은 복합 명령을 순서대로 나눈다. 나눌 게 없으면 [원문]. */
+    fun splitCompound(raw: String): List<String> {
+        val t = raw.trim().trimEnd('.', '!', '?', '~')
+        if (t.isEmpty()) return emptyList()
+        var marked = softConnector.replace(t, "‖")
+        marked = verbConnector.replace(marked) { it.value + "‖" }
+        val out = ArrayList<String>()
+        for (p in marked.split("‖")) {
+            val c = p.trim().trim(',', '.', '!', '?', '~', ' ')
+            if (c.isNotEmpty()) out.add(c)
+        }
+        return out.take(8).ifEmpty { listOf(t) }
+    }
+
+    private suspend fun runCompoundBasic(ctx: Context, parts: List<String>) {
+        val results = ArrayList<String>()
+        for ((i, part) in parts.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            status("⚡ (${i + 1}/${parts.size}) $part")
+            val r = runBasic(ctx, part) ?: "❓ '$part' — 아직 모르는 명령이에요"
+            results.add("${i + 1}. $part → $r")
+            delay(650)
+        }
+        val allOk = results.none { it.contains("❓") || it.contains("⚠") }
+        status(if (allOk) "✅ 연속 명령 완료 (${parts.size}단계)" else "⚠ 일부 단계는 실행하지 못했어요")
+        summaryListener?.invoke("연속 명령", results.joinToString("\n"))
+    }
+
+    // ---------------------------------------------------------------------
+    // Gemini AI 멀티스텝 루프 (최대 6단계)
+    // ---------------------------------------------------------------------
+
     private suspend fun runVision(ctx: Context, key: String, cmd: String) {
         val svc = WingTapAccessibilityService.instance
         if (svc == null) {
             status("⚠️ 접근성 서비스가 꺼져 있어요. WingTap 앱에서 켜 주세요")
             return
         }
-        status("📸 화면을 보고 있어요…")
-        val bmp = svc.captureScreenSuspend()
-        if (bmp == null) {
-            status("⚠️ 화면 캡처 실패 — 접근성 권한을 확인해 주세요")
-            return
+        val history = ArrayList<String>()
+        val maxSteps = MAX_AI_STEPS
+        val hint = CommandMemory.promptHint(ctx)
+        var lastSay = ""
+        try {
+            for (step in 1..maxSteps) {
+                currentCoroutineContext().ensureActive()
+                status("📸 화면을 보고 있어요… ($step/$maxSteps)")
+                val bmp = svc.captureScreenSuspend()
+                if (bmp == null) {
+                    status("⚠️ 화면 캡처 실패 — 접근성 권한을 확인해 주세요")
+                    return
+                }
+                status("🤖 Gemini가 생각 중… ($step/$maxSteps)")
+                val result = withContext(Dispatchers.IO) {
+                    GeminiClient.visionCommand(key, cmd, bmp, history, step, maxSteps, hint)
+                }
+                if (result.say.isNotBlank()) {
+                    lastSay = result.say
+                    status("💬 ${result.say.replace("\n", " ").take(120)}")
+                }
+                if (result.done || (result.actions.isEmpty() && result.say.isNotBlank())) {
+                    val msg = result.say.ifBlank { lastSay.ifBlank { "다 했어요!" } }
+                    CommandMemory.remember(ctx, cmd)
+                    val body = buildString {
+                        append("✅ ").append(msg)
+                        if (history.isNotEmpty()) {
+                            append("\n\n")
+                            append(history.joinToString("\n"))
+                        }
+                    }
+                    showSummary("명령 완료", body)
+                    return
+                }
+                if (result.actions.isEmpty()) {
+                    status("⚠️ 할 동작을 찾지 못했어요: ${result.say.take(60)}")
+                    return
+                }
+                for (a in result.actions) {
+                    currentCoroutineContext().ensureActive()
+                    executeAction(svc, a)
+                    if (result.say.isNotBlank()) status("💬 ${result.say.replace("\n", " ").take(120)}")
+                    delay(delayAfter(a))
+                }
+                history.add("$step. ${result.say.ifBlank { describeActions(result.actions) }}")
+                delay(550)
+            }
+            // 최대 단계까지 실행했지만 done이 오지 않은 경우
+            val body = buildString {
+                append("⏱ ${maxSteps}단계까지 실행했어요.")
+                if (lastSay.isNotBlank()) append(" ").append(lastSay)
+                if (history.isNotEmpty()) append("\n\n").append(history.joinToString("\n"))
+            }
+            showSummary("명령 완료", body)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // 사용자가 ■ 중지 → stop()에서 상태를 바꾼다
+            throw e
+        } catch (e: Exception) {
+            status("⚠️ AI 실행 중 문제가 생겼어요: ${e.message ?: e.javaClass.simpleName}")
         }
-        status("🤖 Gemini가 생각 중…")
-        val result = withContext(Dispatchers.IO) { GeminiClient.visionCommand(key, cmd, bmp) }
-        if (result.say.isNotBlank()) status("💬 ${result.say.replace("\n", " ").take(120)}")
-        for (a in result.actions) {
-            currentCoroutineContext().ensureActive()
-            executeAction(svc, a)
-            if (result.say.isNotBlank()) status("💬 ${result.say.replace("\n", " ").take(120)}")
-            delay(delayAfter(a))
+    }
+
+    private fun describeActions(actions: List<UiAction>): String = actions.joinToString(", ") { a ->
+        when (a) {
+            is UiAction.Tap -> if (a.longPress) "길게 누르기 ${a.label}" else "탭 ${a.label}"
+            is UiAction.Swipe -> "스와이프 ${a.label}"
+            is UiAction.Text -> "입력 '${a.text.take(20)}'"
+            is UiAction.Global -> "전역 ${a.action}"
+            is UiAction.Wait -> "대기 ${a.ms}ms"
         }
     }
 
@@ -126,10 +258,10 @@ object CommandProcessor {
 
     private fun delayAfter(a: UiAction): Long = when (a) {
         is UiAction.Wait -> a.ms.coerceIn(100, 6000)
-        is UiAction.Tap -> 400
-        is UiAction.Swipe -> 550
-        is UiAction.Text -> 300
-        is UiAction.Global -> 700
+        is UiAction.Tap -> 450
+        is UiAction.Swipe -> 600
+        is UiAction.Text -> 350
+        is UiAction.Global -> 750
     }
 
     // ---------------------------------------------------------------------
@@ -228,6 +360,25 @@ object CommandProcessor {
         }
     }
 
+    private fun openUrl(context: Context, url: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun searchQuery(raw: String): String {
+        var q = raw
+        q = Regex("^(유튜브|youtube|구글|google|네이버|naver)(에서|으로|로|에)?\\s*").replace(q, "")
+        q = Regex("\\s*(검색해\\s*줘|검색해|검색|찾아\\s*줘|찾아|틀어\\s*줘|틀어|들려\\s*줘|들려|보여\\s*줘|보여|재생해\\s*줘|재생|켜\\s*줘|켜|열어\\s*줘|열어)\\s*$").replace(q, "")
+        q = q.trim().trim('"', '\'', '“', '”', '‘', '’', ' ', ',')
+        return q
+    }
+
     /** 실행하면 결과 메시지를, 기본 명령이 아니면 null을 돌려준다. */
     fun runBasic(context: Context, raw: String): String? {
         val svc = WingTapAccessibilityService.instance
@@ -280,6 +431,28 @@ object CommandProcessor {
             val y = tapMatch.groupValues[2].toFloat()
             svc?.performTap(x, y, "탭 ($x,$y)")
             return "👆 ($x, $y)를 눌렀어요"
+        }
+
+        // 검색: "유튜브에서 로블록스 검색해줘" / "구글에 날씨 검색" / "네이버에 ..."
+        val wantsSearch = has("검색", "찾아", "틀어", "재생", "들려")
+        if (wantsSearch) {
+            val q = searchQuery(raw.trim())
+            if (has("유튜브", "youtube", "유튜")) {
+                if (q.isBlank()) {
+                    launchApp(context, "com.google.android.youtube")
+                    return "🚀 유튜브를 켰어요"
+                }
+                val url = "https://www.youtube.com/results?search_query=" + Uri.encode(q)
+                return if (openUrl(context, url)) "🔎 유튜브에서 '$q' 검색을 열었어요" else "⚠️ 유튜브를 열지 못했어요"
+            }
+            if (has("구글", "google") && q.isNotBlank()) {
+                val url = "https://www.google.com/search?q=" + Uri.encode(q)
+                return if (openUrl(context, url)) "🔎 구글에서 '$q' 검색을 열었어요" else "⚠️ 브라우저를 열지 못했어요"
+            }
+            if (has("네이버", "naver") && q.isNotBlank()) {
+                val url = "https://search.naver.com/search.naver?query=" + Uri.encode(q)
+                return if (openUrl(context, url)) "🔎 네이버에서 '$q' 검색을 열었어요" else "⚠️ 브라우저를 열지 못했어요"
+            }
         }
 
         // 앱 실행: "유튜브 켜", "크롬 열어"

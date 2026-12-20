@@ -10,6 +10,8 @@ object Prefs {
     private const val KEY_NOTIFS = "notifications_json"
     private const val KEY_REMINDERS = "reminders_json"
     private const val KEY_NOTES = "notes_json"
+    private const val KEY_MEMORY = "command_memory_json"
+    private const val KEY_TAB = "main_tab"
 
     private fun sp(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -31,7 +33,13 @@ object Prefs {
         sp(ctx).edit().putString(key, value).apply()
     }
 
+    fun getTab(ctx: Context): Int = sp(ctx).getInt(KEY_TAB, 0)
+    fun setTab(ctx: Context, tab: Int) {
+        sp(ctx).edit().putInt(KEY_TAB, tab).apply()
+    }
+
     const val NOTIFS_KEY = KEY_NOTIFS
     const val REMINDERS_KEY = KEY_REMINDERS
     const val NOTES_KEY = KEY_NOTES
+    const val MEMORY_KEY = KEY_MEMORY
 }
