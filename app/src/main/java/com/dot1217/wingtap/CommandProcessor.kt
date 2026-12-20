@@ -105,7 +105,7 @@ object CommandProcessor {
                 return
             }
             if (key.isBlank()) {
-                status("❓ \"$cmd\" — 아직 모르는 명령이에요. AI 모드는 무료 Gemini(AIza…/AQ.…) 또는 Groq(gsk_…) 키를 넣으면 돼요")
+                status("❓ \"$cmd\" — 아직 모르는 명령이에요. AI 모드는 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 키를 넣으면 돼요")
                 return
             }
             currentJob = scope.launch { runVision(ctx, key, cmd) }

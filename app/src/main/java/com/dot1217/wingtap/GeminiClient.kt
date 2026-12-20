@@ -22,7 +22,9 @@ data class GeminiResult(val say: String, val actions: List<UiAction>, val done: 
 object GeminiClient {
     private const val TAG = "WingTapGemini"
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
-    private val MODELS = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+    const val DEFAULT_MODEL = "gemini-3.8-flash"
+    // 2026년 12월 Google AI Studio 현역 안정(Stable) 모델 — 404(종료)면 이 순서로 자동 폴백
+    val MODELS = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 
     /** Groq (무료 키 gsk_... 로 시작) — OpenAI 호환 Chat Completions API */
     const val GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -30,26 +32,98 @@ object GeminiClient {
     const val GROQ_TEXT_MODEL = "openai/gpt-oss-120b"
     val GROQ_TEXT_MODELS = listOf(GROQ_TEXT_MODEL, "llama-3.3-70b-versatile")
 
+    /** OpenRouter (sk-or-... 로 시작) — 비전·텍스트 모두 Gemini Flash, 무료 모델로 폴백 */
+    const val OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+    val OPENROUTER_VISION_MODELS = listOf(
+        "google/gemini-2.5-flash",
+        "qwen/qwen3-vl-8b-instruct:free",
+        "openai/gpt-4o-mini"
+    )
+    val OPENROUTER_TEXT_MODELS = listOf(
+        "google/gemini-2.5-flash",
+        "openai/gpt-4o-mini",
+        "qwen/qwen3-vl-8b-instruct:free"
+    )
+
+    /** OpenAI (sk-... 로 시작, sk-or-·sk-ant- 제외) */
+    const val OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+    const val OPENAI_VISION_MODEL = "gpt-4o-mini"
+    const val OPENAI_TEXT_MODEL = "gpt-4o-mini"
+    val OPENAI_TEXT_MODELS = listOf(OPENAI_TEXT_MODEL, "gpt-4.1-mini")
+
+    private data class ChatConfig(
+        val name: String,
+        val url: String,
+        val visionModels: List<String>,
+        val textModels: List<String>,
+        val jsonMode: Boolean,
+        val extraHeaders: Map<String, String> = emptyMap()
+    )
+
     /** gsk_ 로 시작하는 키는 Groq API 키로 자동 인식한다. */
     fun isGroqKey(apiKey: String): Boolean = apiKey.trim().startsWith("gsk_")
 
-    /** 키 접두사로 어느 AI 엔진을 쓸지 정한다. (gsk_ → Groq, 그 외 → Gemini) */
-    fun engineName(apiKey: String): String = if (isGroqKey(apiKey)) "Groq" else "Gemini"
+    /** sk-or- 로 시작하는 키는 OpenRouter API 키로 자동 인식한다. */
+    fun isOpenRouterKey(apiKey: String): Boolean = apiKey.trim().startsWith("sk-or-")
+
+    /** sk- 로 시작하는 키(OpenRouter sk-or- · Anthropic sk-ant- 제외)는 OpenAI API 키로 인식한다. */
+    fun isOpenAIKey(apiKey: String): Boolean {
+        val k = apiKey.trim()
+        return k.startsWith("sk-") && !k.startsWith("sk-or-") && !k.startsWith("sk-ant-")
+    }
+
+    /** OpenAI 호환 Chat Completions API(Groq · OpenRouter · OpenAI) 키인지 판단. */
+    fun isOpenAiCompatKey(apiKey: String): Boolean =
+        isGroqKey(apiKey) || isOpenRouterKey(apiKey) || isOpenAIKey(apiKey)
+
+    /** 키 접두사로 어느 AI 엔진을 쓸지 정한다. (gsk_ → Groq, sk-or- → OpenRouter, sk- → OpenAI, 그 외 → Gemini) */
+    fun engineName(apiKey: String): String = when {
+        isGroqKey(apiKey) -> "Groq"
+        isOpenRouterKey(apiKey) -> "OpenRouter"
+        isOpenAIKey(apiKey) -> "OpenAI"
+        else -> "Gemini"
+    }
+
+    /** UI 상태에 표시할 엔진별 모델 안내. */
+    fun modelInfo(apiKey: String): String = when {
+        isGroqKey(apiKey) -> "비전 $GROQ_VISION_MODEL · 텍스트 $GROQ_TEXT_MODEL"
+        isOpenRouterKey(apiKey) -> "${OPENROUTER_VISION_MODELS[0]} → 무료 qwen3-vl-8b:free 폴백"
+        isOpenAIKey(apiKey) -> OPENAI_TEXT_MODEL
+        else -> DEFAULT_MODEL
+    }
+
+    private fun chatConfig(apiKey: String): ChatConfig? = when {
+        isGroqKey(apiKey) -> ChatConfig(
+            "Groq", GROQ_URL, listOf(GROQ_VISION_MODEL), GROQ_TEXT_MODELS, jsonMode = true
+        )
+        isOpenRouterKey(apiKey) -> ChatConfig(
+            "OpenRouter", OPENROUTER_URL, OPENROUTER_VISION_MODELS, OPENROUTER_TEXT_MODELS,
+            jsonMode = false,
+            extraHeaders = mapOf(
+                "HTTP-Referer" to "https://dot1217.github.io/wingtap/",
+                "X-Title" to "WingTap"
+            )
+        )
+        isOpenAIKey(apiKey) -> ChatConfig(
+            "OpenAI", OPENAI_URL, listOf(OPENAI_VISION_MODEL), OPENAI_TEXT_MODELS, jsonMode = true
+        )
+        else -> null
+    }
 
     /** Plain text request (chat / notification summary). Returns (success, textOrError). */
     fun generatePlain(apiKey: String, prompt: String): Pair<Boolean, String> {
         val key = apiKey.trim()
         if (key.isBlank()) return false to "API 키 없음"
-        if (isGroqKey(key)) {
+        val chat = chatConfig(key)
+        if (chat != null) {
             val body = JSONObject()
-                .put("model", GROQ_TEXT_MODEL)
                 .put(
                     "messages",
                     JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
                 )
                 .put("temperature", 0.3)
                 .put("max_completion_tokens", 1200)
-            return callGroqWithModels(key, body, GROQ_TEXT_MODELS)
+            return callOpenAiCompat(key, chat, body, chat.textModels)
         }
         val body = JSONObject()
             .put(
@@ -110,8 +184,9 @@ object GeminiClient {
             append("예시: {\"say\":\"유튜브를 열게요\",\"done\":false,\"actions\":[{\"type\":\"tap\",\"x\":...},{\"type\":\"wait\",\"ms\":1500}]}\n")
         }
         val imageBase64 = bitmapToBase64Jpeg(screen)
-        if (isGroqKey(key)) {
-            // Groq 비전: image_url 에 data:image/jpeg;base64,... 전달
+        val chat = chatConfig(key)
+        if (chat != null) {
+            // OpenAI 호환 비전(Groq · OpenRouter · OpenAI): image_url 에 data:image/jpeg;base64,... 전달
             val content = JSONArray()
                 .put(JSONObject().put("type", "text").put("text", prompt))
                 .put(
@@ -120,14 +195,13 @@ object GeminiClient {
                         JSONObject().put("url", "data:image/jpeg;base64,$imageBase64")
                     )
                 )
-            val groqBody = JSONObject()
-                .put("model", GROQ_VISION_MODEL)
+            val chatBody = JSONObject()
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
                 .put("temperature", 0.1)
                 .put("max_completion_tokens", 2048)
-                .put("response_format", JSONObject().put("type", "json_object"))
-            val (ok, text) = callGroqWithModels(key, groqBody, listOf(GROQ_VISION_MODEL))
-            if (!ok) return GeminiResult("⚠️ Groq 오류: ${text.take(160)}", emptyList())
+            if (chat.jsonMode) chatBody.put("response_format", JSONObject().put("type", "json_object"))
+            val (ok, text) = callOpenAiCompat(key, chat, chatBody, chat.visionModels)
+            if (!ok) return GeminiResult("⚠️ ${chat.name} 오류: ${text.take(160)}", emptyList())
             return parseResult(text)
                 ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
         }
@@ -152,37 +226,49 @@ object GeminiClient {
             ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
     }
 
-    /** Groq Chat Completions 호출. 모델을 순서대로 시도하고 (success, textOrError)를 돌려준다. */
-    private fun callGroqWithModels(apiKey: String, body: JSONObject, models: List<String>): Pair<Boolean, String> {
+    /** OpenAI 호환 Chat Completions 호출(Groq · OpenRouter · OpenAI). 모델을 순서대로 시도하고 (success, textOrError)를 돌려준다. */
+    private fun callOpenAiCompat(
+        apiKey: String,
+        chat: ChatConfig,
+        body: JSONObject,
+        models: List<String>
+    ): Pair<Boolean, String> {
         var lastError = "알 수 없는 오류"
         for (model in models) {
             try {
                 val payload = JSONObject(body.toString()).put("model", model).toString()
-                val (code, resp) = postGroq(GROQ_URL, apiKey, payload)
+                val (code, resp) = postChat(chat.url, apiKey, payload, chat.extraHeaders)
                 if (code in 200..299) {
-                    val text = extractGroqText(resp)
+                    val text = extractChatText(resp)
                     if (text.isNotBlank()) return true to text
                     lastError = "빈 응답"
                     continue
                 }
                 lastError = "HTTP $code " + errorMessage(resp)
-                Log.w(TAG, "groq $model -> $lastError")
+                Log.w(TAG, "${chat.name} $model -> $lastError")
                 val low = lastError.lowercase()
                 val modelMissing = (code == 400 || code == 404) &&
                     (low.contains("model_not_found") || low.contains("does not exist") || low.contains("not found") ||
-                        low.contains("decommissioned") || low.contains("no longer supported"))
+                        low.contains("decommissioned") || low.contains("no longer supported") ||
+                        low.contains("not a valid model"))
                 if (modelMissing) continue
-                if (code == 404) continue
+                // 크레딧 부족(402)·모델 없음(404)·한도(429)면 다음 모델(무료 모델 포함)로 폴백
+                if (code == 402 || code == 404 || code == 429) continue
                 return false to lastError
             } catch (e: Exception) {
                 lastError = e.message ?: e.javaClass.simpleName
-                Log.w(TAG, "groq $model failed", e)
+                Log.w(TAG, "${chat.name} $model failed", e)
             }
         }
         return false to lastError
     }
 
-    private fun postGroq(url: String, apiKey: String, body: String): Pair<Int, String> {
+    private fun postChat(
+        url: String,
+        apiKey: String,
+        body: String,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): Pair<Int, String> {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15000
@@ -190,6 +276,7 @@ object GeminiClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+            for ((k, v) in extraHeaders) setRequestProperty(k, v)
         }
         try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -202,7 +289,7 @@ object GeminiClient {
         }
     }
 
-    private fun extractGroqText(resp: String): String {
+    private fun extractChatText(resp: String): String {
         return try {
             val root = JSONObject(resp)
             val choices = root.optJSONArray("choices") ?: return ""
@@ -239,8 +326,9 @@ object GeminiClient {
                 }
                 lastError = "HTTP $code " + errorMessage(resp)
                 Log.w(TAG, "$model -> $lastError")
-                if (code == 404) continue
                 if (code == 400 && lastError.contains("API key", true)) return false to lastError
+                // 404(모델 없음·종료) 또는 400의 모델 관련 오류면 다음 현역 모델로 폴백
+                if (isModelMissing(code, lastError)) continue
                 return false to lastError
             } catch (e: Exception) {
                 lastError = e.message ?: e.javaClass.simpleName
@@ -248,6 +336,15 @@ object GeminiClient {
             }
         }
         return false to lastError
+    }
+
+    /** Gemini 가 모델을 찾지 못했거나(404) 종료되어 더 이상 지원하지 않는 응답인지 판단한다. */
+    internal fun isModelMissing(code: Int, message: String): Boolean {
+        if (code == 404) return true
+        if (code != 400) return false
+        val low = message.lowercase()
+        return low.contains("not found") || low.contains("not supported") || low.contains("decommissioned") ||
+            low.contains("no longer") || low.contains("deprecated") || low.contains("invalid model")
     }
 
     private fun post(url: String, apiKey: String, body: String): Pair<Int, String> {

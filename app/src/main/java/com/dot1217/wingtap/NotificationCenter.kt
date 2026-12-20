@@ -110,7 +110,7 @@ object NotificationStore {
                 sb.append("\n   그 전: ").append(preview(arr[1], 70))
             }
         }
-        sb.append("\n\n※ 무료 Gemini API 키를 넣으면 AI가 중요도별로 더 똑똑하게 요약해 줘요.")
+        sb.append("\n\n※ AI API 키(Gemini · Groq · OpenRouter · OpenAI)를 넣으면 AI가 중요도별로 더 똑똑하게 요약해 줘요.")
         return sb.toString()
     }
 }

@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         cbAiMode.setOnCheckedChangeListener { _, checked ->
             if (checked && Prefs.getApiKey(this).isBlank()) {
                 cbAiMode.isChecked = false
-                toast("무료 Gemini 또는 Groq API 키를 먼저 넣어 주세요")
+                toast("Gemini · Groq · OpenRouter · OpenAI API 키를 먼저 넣어 주세요")
                 selectTab(2)
             } else {
                 Prefs.setGeminiMode(this, checked)
@@ -235,10 +235,10 @@ class MainActivity : AppCompatActivity() {
         val key = Prefs.getApiKey(this)
         val engine = GeminiClient.engineName(key)
         tvKeyStatus.text = if (key.isBlank()) {
-            "저장된 키 없음 · 지금은 0원 기본 모드로 동작해요 (Gemini AIza…/AQ.… · Groq gsk_…)"
+            "저장된 키 없음 · 지금은 0원 기본 모드로 동작해요 (Gemini AIza…/AQ.… · Groq gsk_… · OpenRouter sk-or-… · OpenAI sk-…)"
         } else {
-            val modelInfo = if (GeminiClient.isGroqKey(key)) "비전 qwen/qwen3.8-27b · 텍스트 gpt-oss-120b" else "gemini-2.5-flash"
-            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 엔진: $engine ($modelInfo) · 무료 AI 모드 사용 가능"
+            val modelInfo = GeminiClient.modelInfo(key)
+            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 엔진: $engine ($modelInfo) · AI 모드 사용 가능"
         }
         tvKeyStatus.setTextColor(ContextCompat.getColor(this, if (key.isBlank()) R.color.wing_warn else R.color.wing_ok))
 
@@ -448,14 +448,19 @@ class MainActivity : AppCompatActivity() {
         Prefs.setApiKey(this, key)
         val isGemini = key.startsWith("AIza") || key.startsWith("AQ.")
         val isGroq = GeminiClient.isGroqKey(key)
-        if (key.isNotBlank() && !isGemini && !isGroq) {
-            toast("저장했어요. 다만 키는 Gemini(AIza… / AQ.…) 또는 Groq(gsk_…) 로 시작해요 — 발급받은 키를 확인해 보세요")
+        val isOpenRouter = GeminiClient.isOpenRouterKey(key)
+        val isOpenAI = GeminiClient.isOpenAIKey(key)
+        val known = isGemini || isGroq || isOpenRouter || isOpenAI
+        if (key.isNotBlank() && !known) {
+            toast("저장했어요. 다만 키는 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 로 시작해요 — 발급받은 키를 확인해 보세요")
         } else {
             toast(
                 when {
                     key.isBlank() -> "키를 지웠어요. 0원 기본 모드로 동작해요"
-                    isGroq -> "무료 Groq API 키를 저장했어요 ✅"
-                    else -> "무료 Gemini API 키를 저장했어요 ✅"
+                    isGroq -> "Groq API 키를 저장했어요 ✅"
+                    isOpenRouter -> "OpenRouter API 키를 저장했어요 ✅"
+                    isOpenAI -> "OpenAI API 키를 저장했어요 ✅"
+                    else -> "Gemini API 키를 저장했어요 ✅"
                 }
             )
         }

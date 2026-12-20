@@ -126,17 +126,17 @@ object ChatAssistant {
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" / \"메모 보여줘\" — 메모 저장·확인\n" +
             "· 🚀 \"유튜브 켜\", \"크롬 켜\", \"카톡 켜\", \"설정 켜\" — 앱 실행\n" +
             "· ⬅️ \"뒤로 가\", \"홈으로\", \"위로 올려\", \"아래로 내려\", \"화면 꺼\" — 폰 조종\n" +
-            "· 🤖 무료 Gemini(AIza…/AQ.…) 또는 Groq(gsk_…) 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!"
+            "· 🤖 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!"
 
     private fun offlineFallback(): String =
-        "지금은 무료 Gemini 키가 없어서 오프라인으로 답하고 있어.\n" +
+        "지금은 AI API 키가 없어서 오프라인으로 답하고 있어.\n" +
             "이런 건 바로 해줄 수 있어:\n" +
             "· 🔔 \"알림 요약해줘\" — 모아둔 알림 정리\n" +
             "· ⏰ \"10분 뒤에 물 마시라고 알려줘\" — 예약 알림\n" +
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" — 메모 저장\n" +
             "· 📋 \"메모 보여줘\" — 메모 확인\n" +
             "· 🚀 \"유튜브 켜\", \"뒤로 가\", \"위로 올려\" — 폰 조종\n" +
-            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 무료 Gemini(AIza…/AQ.…) 또는 Groq(gsk_…) API 키를 넣어 줘! (신용카드 필요 없어)"
+            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) API 키를 넣어 줘!"
 
     private fun memoListText(ctx: Context): String {
         val notes = NotesStore.list(ctx)
