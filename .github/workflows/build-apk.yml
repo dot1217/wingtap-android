@@ -44,8 +44,8 @@ jobs:
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.${{ github.run_number }}
-          name: "WingTap Android v1.2 (build ${{ github.run_number }})"
+          tag_name: v1.3.${{ github.run_number }}
+          name: "WingTap Android v1.3 (build ${{ github.run_number }})"
           body: |
             🪽 **WingTap Android** — 0원으로 쓰는 안드로이드 AI 비서
 
