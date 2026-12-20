@@ -15,7 +15,7 @@
 | 기능 | 설명 | API 키 |
 |---|---|---|
 | ⚡ 기본 명령 모드 | "유튜브 켜", "크롬 켜", "카톡 켜", "설정 켜", "뒤로 가", "홈으로", "위로 올려", "아래로 내려", "화면 꺼", "입력 안녕", "탭 500 300" | 필요 없음 (0원) |
-| 🤖 AI 화면 조종 모드 | 현재 화면 스크린샷을 무료 Gemini 또는 Groq Vision API로 보내 좌표(0~1000)와 동작을 받아 실제로 터치·스와이프·뒤로가기·텍스트 입력 (`gsk_…` 키는 자동으로 Groq — 화면 분석 `qwen/qwen3.8-27b`, 텍스트 `openai/gpt-oss-120b`) | 무료 Gemini(`AIza…`/`AQ.…`) 또는 Groq(`gsk_…`) 키 |
+| 🤖 AI 화면 조종 모드 | 현재 화면 스크린샷을 AI Vision API로 보내 좌표(0~1000)와 동작을 받아 실제로 터치·스와이프·뒤로가기·텍스트 입력 (Gemini 기본 `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` 자동 폴백 · Groq `gsk_…` 비전 `qwen/qwen3.8-27b`·텍스트 `openai/gpt-oss-120b` · OpenRouter `sk-or-…` `google/gemini-2.5-flash` → 무료 `qwen/qwen3-vl-8b-instruct:free` 폴백 · OpenAI `sk-…` `gpt-4o-mini`) | Gemini(`AIza…`/`AQ.…`) · Groq(`gsk_…`) · OpenRouter(`sk-or-…`) · OpenAI(`sk-…`) 키 |
 | 🎯 터치 주석 | 터치 직전 화면 위에 동그라미와 말풍선 주석 표시 | 필요 없음 |
 | 🎤 음성 명령 | Android 내장 무료 `SpeechRecognizer` (ko-KR) | 필요 없음 |
 | 🔔 알림 모으기·요약 | `NotificationListenerService`로 최근 50개 알림을 모아 앱별/중요도별로 한국어 요약. 키가 없으면 앱별 오프라인 정리 | 키 있으면 Gemini/Groq, 없으면 오프라인 |
@@ -33,10 +33,12 @@
    3. **알림 접근 권한 설정 열기** → **WingTap 알림 모으기** 켜기 (알림 요약용)
    4. **마이크 · 알림 권한 허용하기** → 허용 (음성 명령·예약 알림)
 3. **▶ 플로팅 바 켜기**를 누르면 다른 앱 위에 조종 바가 떠요.
-4. (선택) AI 키를 넣고 싶으면 아래 중 하나를 발급받아 앱 **⚙️ 설정 → 🔑 무료 AI API 키** 칸에 붙여넣고 저장하세요. (신용카드 필요 없음)
-   - **Gemini**: <https://aistudio.google.com/apikey> — 키가 `AIza…` 또는 `AQ.…` 로 시작
-   - **Groq**: <https://console.groq.com> — API Keys → Create API Key, 키가 `gsk_…` 로 시작
-   - 키가 `gsk_…` 로 시작하면 자동으로 Groq(`api.groq.com/openai/v1/chat/completions`, `Authorization: Bearer`), 그 외는 Gemini(`x-goog-api-key`)로 연결돼요.
+4. (선택) AI 키를 넣고 싶으면 아래 중 하나를 발급받아 앱 **⚙️ 설정 → 🔑 AI API 키** 칸에 붙여넣고 저장하세요.
+   - **Gemini**: <https://aistudio.google.com/apikey> — 키가 `AIza…` 또는 `AQ.…` 로 시작 (`gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` 자동 폴백)
+   - **Groq**: <https://console.groq.com> — API Keys → Create API Key, 키가 `gsk_…` 로 시작 (비전 `qwen/qwen3.8-27b` · 텍스트 `openai/gpt-oss-120b`)
+   - **OpenRouter**: <https://openrouter.ai/keys> — Create Key, 키가 `sk-or-…` 로 시작 (`google/gemini-2.5-flash` → 무료 `qwen/qwen3-vl-8b-instruct:free` → `openai/gpt-4o-mini` 폴백)
+   - **OpenAI**: <https://platform.openai.com/api-keys> — Create new secret key, 키가 `sk-…` 로 시작 (`gpt-4o-mini`, 폴백 `gpt-4.1-mini`)
+   - 키 접두사로 자동 연결돼요: `gsk_…` → Groq, `sk-or-…` → OpenRouter, `sk-…` (음 `sk-ant-…` 제외) → OpenAI(`Authorization: Bearer`), 그 외(`AIza…`/`AQ.…`) → Gemini(`x-goog-api-key`).
 5. (선택) 예약 알림을 정확한 시각에 받으려면 **⏱ 정확한 알람 권한 허용하기**를 눌러 허용하세요.
 
 ## 🗣️ 명령 예시
@@ -54,7 +56,7 @@
 - `OverlayService`: 포그라운드 서비스 + `SYSTEM_ALERT_WINDOW` 플로팅 컨트롤 바(마이크·입력창·실행/중지·모드 토글·드래그), 요약/예약 알림 결과 카드
 - `WingTapNotificationListener`: `NotificationListenerService`로 최근 50개 알림 저장(SharedPreferences)
 - `ReminderReceiver` / `BootReceiver`: `AlarmManager` 예약 알림 + 재부팅 후 재등록
-- `GeminiClient`: Gemini REST(`generativelanguage.googleapis.com`, `x-goog-api-key`) + Groq REST(`api.groq.com/openai/v1/chat/completions`, `Authorization: Bearer`, 비전 `qwen/qwen3.8-27b` · 텍스트 `openai/gpt-oss-120b`) (HttpURLConnection + org.json, 추가 의존성 없음)
+- `GeminiClient`: Gemini REST(`generativelanguage.googleapis.com`, `x-goog-api-key`, `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`) + OpenAI 호환 REST(`/chat/completions`, `Authorization: Bearer`) — Groq(`api.groq.com/openai/v1`, 비전 `qwen/qwen3.8-27b` · 텍스트 `openai/gpt-oss-120b`), OpenRouter(`openrouter.ai/api/v1`, `google/gemini-2.5-flash` → 무료 `qwen/qwen3-vl-8b-instruct:free` → `openai/gpt-4o-mini`), OpenAI(`api.openai.com/v1`, `gpt-4o-mini`) (HttpURLConnection + org.json, 추가 의존성 없음)
 
 ## 📁 구조
 
