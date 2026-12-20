@@ -1,8 +1,6 @@
 name: Build WingTap Android APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -44,13 +42,15 @@ jobs:
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.${{ github.run_number }}
-          name: "WingTap Android v1.4 (build ${{ github.run_number }})"
+          tag_name: v1.5.${{ github.run_number }}
+          name: "WingTap Android v1.5 (build ${{ github.run_number }})"
           body: |
             🪽 **WingTap Android** — 0원으로 쓰는 안드로이드 AI 비서
 
             아래 `WingTap-Android.apk` 파일을 갤럭시 폰에서 내려받아 설치하세요.
 
+            - ✨ **Gemini 최신 모델 교체**: 기본 모델을 `gemini-3.8-flash`로 올렸어요. 2026년 12월 현역 안정 모델 `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` 순으로 자동 폴백해요. `gemini-2.5-flash` 등 종료된 모델은 404를 받으면 자동으로 다음 모델로 넘어가요
+            - 🔑 **모든 주요 AI API 자동 지원**: 키 접두사로 자동 연결돼요 — `gsk_…` → Groq, `sk-or-…` → OpenRouter(`google/gemini-2.5-flash` → 무료 `qwen/qwen3-vl-8b-instruct:free` → `openai/gpt-4o-mini` 폴백), `sk-…` → OpenAI(`gpt-4o-mini`), `AIza…`/`AQ.…` → Gemini
             - ⚡ **Groq API 자동 지원**: API 키가 `gsk_…` 로 시작하면 자동으로 Groq(`api.groq.com/openai/v1/chat/completions`, `Authorization: Bearer`)을 사용해요. 화면 분석(비전)은 `qwen/qwen3.8-27b`(이미지 `data:image/jpeg;base64,…`), 텍스트(채팅·알림 요약)는 `openai/gpt-oss-120b`
             - 🔑 **Gemini 키 그대로 지원**: `AIza…` / `AQ.…` 키는 기존 Gemini(`x-goog-api-key` 헤더)를 그대로 사용해요
             - 🧩 **JSON 파서 보강**: AI가 코드블록(```json)이나 앞뒤 설명을 붙여도 JSON 액션을 안정적으로 추출
