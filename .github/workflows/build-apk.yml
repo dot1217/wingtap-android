@@ -44,15 +44,18 @@ jobs:
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.${{ github.run_number }}
-          name: "WingTap Android v1.3 (build ${{ github.run_number }})"
+          tag_name: v1.4.${{ github.run_number }}
+          name: "WingTap Android v1.4 (build ${{ github.run_number }})"
           body: |
             🪽 **WingTap Android** — 0원으로 쓰는 안드로이드 AI 비서
 
             아래 `WingTap-Android.apk` 파일을 갤럭시 폰에서 내려받아 설치하세요.
 
+            - ⚡ **Groq API 자동 지원**: API 키가 `gsk_…` 로 시작하면 자동으로 Groq(`api.groq.com/openai/v1/chat/completions`, `Authorization: Bearer`)을 사용해요. 화면 분석(비전)은 `qwen/qwen3.8-27b`(이미지 `data:image/jpeg;base64,…`), 텍스트(채팅·알림 요약)는 `openai/gpt-oss-120b`
+            - 🔑 **Gemini 키 그대로 지원**: `AIza…` / `AQ.…` 키는 기존 Gemini(`x-goog-api-key` 헤더)를 그대로 사용해요
+            - 🧩 **JSON 파서 보강**: AI가 코드블록(```json)이나 앞뒤 설명을 붙여도 JSON 액션을 안정적으로 추출
             - ⚡ 기본 모드(무료·API 키 불필요): "유튜브 켜", "크롬 켜", "카톡 켜", "설정 켜", "뒤로 가", "홈으로", "위로 올려", "아래로 내려", "화면 꺼", "입력 안녕"
-            - 🤖 AI 모드(무료 Gemini API 키): 화면 스크린샷을 Gemini Vision으로 보내 좌표를 받아 직접 터치·스와이프·입력
+            - 🤖 AI 모드(무료 Gemini 또는 Groq API 키): 화면 스크린샷을 보내 좌표를 받아 직접 터치·스와이프·입력
             - 🔔 알림 모으기·요약: NotificationListenerService로 최근 50개 알림을 모아 앱별/중요도별 한국어 요약 (키 없으면 오프라인 정리)
             - ⏰ 예약 알림: "10분 뒤에 물 마시라고 알려줘", "오후 7시에 게임하라고 알려줘"
             - 💬 AI 비서 채팅: 질문·메모·알림 요약·리마인더 등록 (키 없으면 내장 오프라인 응답)
