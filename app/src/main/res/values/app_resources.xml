@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">WingTap</string>
     <string name="accessibility_service_label">WingTap 화면 조작</string>
-    <string name="accessibility_service_description">WingTap이 화면을 캡처하고, 대신 터치·스와이프·뒤로 가기·텍스트 입력을 실행하려면 이 접근성 서비스가 필요합니다. 화면 내용은 폰 밖으로 나가지 않으며, 무료 Gemini 키를 넣은 AI 모드에서만 명령을 처리할 때 Gemini로 전송됩니다.</string>
+    <string name="accessibility_service_description">WingTap이 화면을 캡처하고, 대신 터치·스와이프·뒤로 가기·텍스트 입력을 실행하려면 이 접근성 서비스가 필요합니다. 화면 내용은 폰 밖으로 나가지 않으며, 무료 Gemini(gsk_… 키는 Groq) 키를 넣은 AI 모드에서만 명령을 처리할 때 선택된 AI API로 전송됩니다.</string>
     <string name="notification_listener_label">WingTap 알림 모으기</string>
 
     <color name="wing_navy">#101828</color>
