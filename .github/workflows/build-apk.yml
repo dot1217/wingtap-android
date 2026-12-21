@@ -44,24 +44,20 @@ jobs:
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.${{ github.run_number }}
-          name: "WingTap Android v1.5 (build ${{ github.run_number }})"
+          tag_name: v2.0.${{ github.run_number }}
+          name: "WingTap Android v2.0 (build ${{ github.run_number }})"
           body: |
-            🪽 **WingTap Android** — 0원으로 쓰는 안드로이드 AI 비서
+            🪽 **WingTap Android v2.0** — Skydive 스타일 다크 글래스 · 마스코트 캐릭터 6종 + 성향 · 다정한 한 줄 오류 카드
 
             아래 `WingTap-Android.apk` 파일을 갤럭시 폰에서 내려받아 설치하세요.
 
-            - ✨ **Gemini 최신 모델 교체**: 기본 모델을 `gemini-3.8-flash`로 올렸어요. 2026년 12월 현역 안정 모델 `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` 순으로 자동 폴백해요. `gemini-2.5-flash` 등 종료된 모델은 404를 받으면 자동으로 다음 모델로 넘어가요
-            - 🔑 **모든 주요 AI API 자동 지원**: 키 접두사로 자동 연결돼요 — `gsk_…` → Groq, `sk-or-…` → OpenRouter(`google/gemini-2.5-flash` → 무료 `qwen/qwen3-vl-8b-instruct:free` → `openai/gpt-4o-mini` 폴백), `sk-…` → OpenAI(`gpt-4o-mini`), `AIza…`/`AQ.…` → Gemini
-            - ⚡ **Groq API 자동 지원**: API 키가 `gsk_…` 로 시작하면 자동으로 Groq(`api.groq.com/openai/v1/chat/completions`, `Authorization: Bearer`)을 사용해요. 화면 분석(비전)은 `qwen/qwen3.8-27b`(이미지 `data:image/jpeg;base64,…`), 텍스트(채팅·알림 요약)는 `openai/gpt-oss-120b`
-            - 🔑 **Gemini 키 그대로 지원**: `AIza…` / `AQ.…` 키는 기존 Gemini(`x-goog-api-key` 헤더)를 그대로 사용해요
-            - 🧩 **JSON 파서 보강**: AI가 코드블록(```json)이나 앞뒤 설명을 붙여도 JSON 액션을 안정적으로 추출
-            - ⚡ 기본 모드(무료·API 키 불필요): "유튜브 켜", "크롬 켜", "카톡 켜", "설정 켜", "뒤로 가", "홈으로", "위로 올려", "아래로 내려", "화면 꺼", "입력 안녕"
-            - 🤖 AI 모드(무료 Gemini 또는 Groq API 키): 화면 스크린샷을 보내 좌표를 받아 직접 터치·스와이프·입력
-            - 🔔 알림 모으기·요약: NotificationListenerService로 최근 50개 알림을 모아 앱별/중요도별 한국어 요약 (키 없으면 오프라인 정리)
-            - ⏰ 예약 알림: "10분 뒤에 물 마시라고 알려줘", "오후 7시에 게임하라고 알려줘"
-            - 💬 AI 비서 채팅: 질문·메모·알림 요약·리마인더 등록 (키 없으면 내장 오프라인 응답)
-            - 🎯 터치 직전 화면 위 동그라미·말풍선 주석 표시
+            ### 🆕 v2.0에서 달라진 것
+            - 🌌 **Skydive 스타일 다크 글래스 UI**: 메인 화면(💬 비서 · 🔔 알림·예약 · ⚙️ 설정)과 플로팅 조종 바를 PC v2.0과 같은 어두운 반투명 카드 · 얇은 테두리(Hairline) · 둥근 모서리 톤으로 전면 개편했어요. 상단 상태 오브는 **대기 하늘 · 듣는중/완료 초록 · 일하는중 노랑 · 오류 장밋빛**으로 맥박쳐요.
+            - 🎭 **마스코트 캐릭터 6종 + 성향(persona)**: **치즈 ㅊ · 솔 ㅇ · 당 ㄱ · 민트 ㄴ · 라브 ㅎ · 키 ㅋ** — PC 버전과 같은 `assets/characters/characters.json` + PNG를 그대로 탑재했어요. 메인 화면과 플로팅 오버레이에 작은 캐릭터가 떠서 상태에 따라 표정(대기·듣는중·일하는중·완료·오류)과 말풍선이 바뀌어요.
+            - ⚙️ **설정 → 🎭 캐릭터 · 성향**: 캐릭터를 고르면 색(보내기 버튼 · 말풍선 · 마스코트 테두리) · 얼굴 · 말투가 즉시 바뀌고 영구 저장돼요. 캐릭터마다 성격과 말투(반말/존댓말)가 달라 AI 대화에도 성향이 반영돼요. 캐릭터 숨기기/보이기 토글, 오버레이 마스코트는 **드래그 이동 · 탭 말풍선 · 두 번 탭 숨기기**를 지원해요. (AI 마우스 커서는 PC 전용이라 모바일에는 넣지 않았어요.)
+            - 💌 **짧은 한국어 한 줄 오류 카드**: 길고 무서운 영문 HTTP 오류 박스를 없앴어요. 이제 401/403(키 오류) · 429(무료 한도) · 402(크레딧) · 404(모델 없음) · 네트워크 · 키 없음 · 6단계 초과 · 모르는 명령 · 접근성 권한 등을 PC v2.0과 같은 다크 글래스 한 줄 카드로만 보여줘요. 자세한 원인은 `파일 → wingtap.log`에 기록되고 설정 맨 아래 '📄 상세 로그 보기'로 볼 수 있어요.
+            - 🔌 **수동 엔진 선택 + Gemini 모델 직접 입력**: 4종 API 자동 감지(`gsk_`→Groq, `sk-or-`→OpenRouter, `sk-`→OpenAI, `AIza`/`AQ.`→Gemini)에 더해 설정에서 연결 방식(자동 감지 / Gemini / Groq / OpenRouter / OpenAI)을 직접 고를 수 있어요. Gemini 모델도 직접 입력 + `3.8 flash` · `3.6 flash` · `3.5 lite` 프리셋, 구모델(`gemini-2.5-flash` 등)은 `gemini-3.8-flash`로 자동 마이그레이션돼요.
+            - ✅ **기존 핵심 기능 그대로**: 접근성 기반 6단계 연속 명령 루프, `NotificationListenerService` 알림 요약, `AlarmManager` 예약 알림, `CommandMemory.kt` 명령 기억, 권한 설정 체크리스트, 터치 주석(다크 글래스 톤).
 
             설치 후 앱에서 접근성 · 다른 앱 위에 표시 · 알림 접근 · 마이크/알림 권한을 차례로 켜면 됩니다.
           files: WingTap-Android.apk
