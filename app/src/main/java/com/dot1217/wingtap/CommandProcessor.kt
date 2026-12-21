@@ -27,12 +27,26 @@ object CommandProcessor {
     @Volatile
     var summaryListener: ((String, String) -> Unit)? = null
 
+    /** 짧은 한국어 한 줄 오류 카드 (오버레이·메인의 다크 글래스 오류 카드) */
+    @Volatile
+    var errorListener: ((String) -> Unit)? = null
+
     private fun status(msg: String) {
         statusListener?.invoke(msg)
     }
 
+    /** 상세 원인은 로그로 남기고 화면에는 한 줄 오류 카드만 띄운다. */
+    private fun fail(kind: String, detail: String? = null) {
+        if (!detail.isNullOrBlank()) WingTapLog.log("command", "$kind: $detail")
+        val line = ErrorCards.of(kind)
+        status("⚠️ $line")
+        errorListener?.invoke(line)
+        MascotBus.emit(MascotBus.State.ERROR, "error")
+    }
+
     private fun showSummary(title: String, body: String) {
-        statusListener?.invoke("✅ $title 완료")
+        status("✅ $title 완료")
+        MascotBus.emit(MascotBus.State.DONE, "done")
         summaryListener?.invoke(title, body)
     }
 
@@ -40,6 +54,7 @@ object CommandProcessor {
         currentJob?.cancel()
         currentJob = null
         status("⏹ 멈췄어요")
+        MascotBus.emit(MascotBus.State.IDLE, "ack")
     }
 
     fun isBusy(): Boolean = currentJob?.isActive == true
@@ -49,6 +64,7 @@ object CommandProcessor {
         if (cmd.isEmpty()) return
         currentJob?.cancel()
         val ctx = context.applicationContext
+        MascotBus.emit(MascotBus.State.WORKING, "ack")
 
         // 0) "다시 해줘" / "아까 그거" → 마지막으로 성공한 명령(로컬 기억)을 재실행
         if (IntentDetector.isRepeat(cmd)) {
@@ -77,12 +93,13 @@ object CommandProcessor {
             val msg = ChatAssistant.tryReminder(ctx, cmd)
             if (msg != null) {
                 status(msg.replace("\n", " · "))
+                MascotBus.emit(MascotBus.State.DONE, "done")
                 summaryListener?.invoke("예약 알림", msg)
             }
             return
         }
 
-        // 3) Gemini AI 모드가 켜져 있고 키가 있으면 화면을 보고 멀티스텝으로 조종
+        // 3) AI 모드가 켜져 있고 키가 있으면 화면을 보고 멀티스텝으로 조종
         val key = Prefs.getApiKey(ctx)
         val useGemini = geminiMode && key.isNotBlank()
         if (!useGemini) {
@@ -96,16 +113,17 @@ object CommandProcessor {
             if (basic != null) {
                 if (isSuccess(basic)) CommandMemory.remember(ctx, cmd)
                 status(basic)
+                MascotBus.emit(if (isSuccess(basic)) MascotBus.State.DONE else MascotBus.State.ERROR, if (isSuccess(basic)) "done" else "error")
                 return
             }
-            // 기억해 둔 비슷한 성공 명령이 있으면 힌트로 알려 준다
+            // 기억해 둔 비슷한 성공 명령이 있으면 힌트로 남긴다 (상세 로그)
             val similar = CommandMemory.findSimilar(ctx, cmd)
             if (similar != null && similar.command != cmd) {
-                status("❓ \"$cmd\" — 모르는 명령이에요. 기억한 \"${similar.command}\" 을(를) 말해 보세요")
+                fail(ErrorCards.UNKNOWN, "\"$cmd\" (비슷한 기억: \"${similar.command}\")")
                 return
             }
             if (key.isBlank()) {
-                status("❓ \"$cmd\" — 아직 모르는 명령이에요. AI 모드는 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 키를 넣으면 돼요")
+                fail(ErrorCards.UNKNOWN, "\"$cmd\" (키 없음 · 오프라인 기본 명령 아님)")
                 return
             }
             currentJob = scope.launch { runVision(ctx, key, cmd) }
@@ -155,6 +173,7 @@ object CommandProcessor {
         }
         val allOk = results.none { it.contains("❓") || it.contains("⚠") }
         status(if (allOk) "✅ 연속 명령 완료 (${parts.size}단계)" else "⚠ 일부 단계는 실행하지 못했어요")
+        MascotBus.emit(if (allOk) MascotBus.State.DONE else MascotBus.State.ERROR, if (allOk) "done" else "error")
         summaryListener?.invoke("연속 명령", results.joinToString("\n"))
     }
 
@@ -165,12 +184,14 @@ object CommandProcessor {
     private suspend fun runVision(ctx: Context, key: String, cmd: String) {
         val svc = WingTapAccessibilityService.instance
         if (svc == null) {
-            status("⚠️ 접근성 서비스가 꺼져 있어요. WingTap 앱에서 켜 주세요")
+            fail(ErrorCards.PERMISSION, "접근성 서비스가 꺼져 있음")
             return
         }
         val history = ArrayList<String>()
         val maxSteps = MAX_AI_STEPS
         val hint = CommandMemory.promptHint(ctx)
+        val override = Prefs.getEngineOverride(ctx)
+        val model = Prefs.getGeminiModel(ctx)
         var lastSay = ""
         try {
             for (step in 1..maxSteps) {
@@ -178,12 +199,21 @@ object CommandProcessor {
                 status("📸 화면을 보고 있어요… ($step/$maxSteps)")
                 val bmp = svc.captureScreenSuspend()
                 if (bmp == null) {
-                    status("⚠️ 화면 캡처 실패 — 접근성 권한을 확인해 주세요")
+                    fail(ErrorCards.PERMISSION, "captureScreen 실패 (step $step)")
                     return
                 }
-                status("🤖 ${GeminiClient.engineName(key)}가 생각 중… ($step/$maxSteps)")
+                MascotBus.emit(MascotBus.State.WORKING, "thinking")
+                status("🤖 ${GeminiClient.engineName(key, override)}가 생각 중… ($step/$maxSteps)")
                 val result = withContext(Dispatchers.IO) {
-                    GeminiClient.visionCommand(key, cmd, bmp, history, step, maxSteps, hint)
+                    GeminiClient.visionCommand(key, cmd, bmp, history, step, maxSteps, hint, override, model)
+                }
+                if (result.errorKind != null) {
+                    // result.say는 이미 짧은 한국어 한 줄 오류 안내
+                    WingTapLog.log("vision", "step $step error(${result.errorKind}): ${result.say}")
+                    status("⚠️ ${result.say}")
+                    errorListener?.invoke(ErrorCards.stripPrefix(result.say))
+                    MascotBus.emit(MascotBus.State.ERROR, "error")
+                    return
                 }
                 if (result.say.isNotBlank()) {
                     lastSay = result.say
@@ -203,16 +233,17 @@ object CommandProcessor {
                     return
                 }
                 if (result.actions.isEmpty()) {
-                    status("⚠️ 할 동작을 찾지 못했어요: ${result.say.take(60)}")
+                    fail(ErrorCards.PARSE, "빈 actions: ${result.say.take(120)}")
                     return
                 }
                 for (a in result.actions) {
                     currentCoroutineContext().ensureActive()
-                    executeAction(svc, a)
+                    executeAction(ctx, svc, a)
                     if (result.say.isNotBlank()) status("💬 ${result.say.replace("\n", " ").take(120)}")
                     delay(delayAfter(a))
                 }
                 history.add("$step. ${result.say.ifBlank { describeActions(result.actions) }}")
+                MascotBus.emit(MascotBus.State.WORKING, "working")
                 delay(550)
             }
             // 최대 단계까지 실행했지만 done이 오지 않은 경우
@@ -222,11 +253,17 @@ object CommandProcessor {
                 if (history.isNotEmpty()) append("\n\n").append(history.joinToString("\n"))
             }
             showSummary("명령 완료", body)
+            val line = ErrorCards.of(ErrorCards.MAX_STEPS)
+            WingTapLog.log("vision", "max_steps 도달: $cmd")
+            status("⚠️ $line")
+            errorListener?.invoke(line)
+            MascotBus.emit(MascotBus.State.ERROR, "error")
         } catch (e: kotlinx.coroutines.CancellationException) {
             // 사용자가 ■ 중지 → stop()에서 상태를 바꾼다
             throw e
         } catch (e: Exception) {
-            status("⚠️ AI 실행 중 문제가 생겼어요: ${e.message ?: e.javaClass.simpleName}")
+            WingTapLog.logException("vision", e)
+            fail(ErrorCards.DEFAULT)
         }
     }
 
@@ -240,10 +277,10 @@ object CommandProcessor {
         }
     }
 
-    private fun executeAction(svc: WingTapAccessibilityService, a: UiAction) {
+    private fun executeAction(ctx: Context, svc: WingTapAccessibilityService, a: UiAction) {
         when (a) {
-            is UiAction.Tap -> svc.performTap(a.x, a.y, a.label.ifBlank { "탭" }, a.longPress)
-            is UiAction.Swipe -> svc.performSwipe(a.x1, a.y1, a.x2, a.y2, a.label.ifBlank { "스와이프" })
+            is UiAction.Tap -> svc.performTap(a.x, a.y, a.label.ifBlank { Characters.bubble(ctx, "click") }, a.longPress)
+            is UiAction.Swipe -> svc.performSwipe(a.x1, a.y1, a.x2, a.y2, a.label.ifBlank { Characters.bubble(ctx, "scroll") })
             is UiAction.Text -> svc.inputText(a.text)
             is UiAction.Global -> svc.performGlobalAction(
                 when (a.action) {

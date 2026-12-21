@@ -19,20 +19,20 @@ class TouchIndicatorView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2D87F0")
+        color = Color.parseColor("#7DD3FC")
         style = Paint.Style.STROKE
         strokeWidth = 4f * density
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2D87F0")
+        color = Color.parseColor("#7DD3FC")
         style = Paint.Style.FILL
     }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E6101828")
+        color = Color.parseColor("#F20C1424")
         style = Paint.Style.FILL
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = Color.parseColor("#EAF1FB")
         textSize = 13f * density
         typeface = Typeface.DEFAULT_BOLD
     }

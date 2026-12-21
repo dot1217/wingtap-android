@@ -5,17 +5,26 @@ import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -49,15 +58,54 @@ class MainActivity : AppCompatActivity() {
     private lateinit var panelAssistant: View
     private lateinit var panelAlerts: View
     private lateinit var panelSettings: View
-    private lateinit var tabBtnAssistant: Button
-    private lateinit var tabBtnAlerts: Button
-    private lateinit var tabBtnSettings: Button
+    private lateinit var tabBtnAssistant: TextView
+    private lateinit var tabBtnAlerts: TextView
+    private lateinit var tabBtnSettings: TextView
     private lateinit var scrollMain: ScrollView
     private lateinit var tvMemory: TextView
     private lateinit var cbAiMode: CheckBox
     private lateinit var tvAiMode: TextView
 
+    // v2.0 UI
+    private lateinit var viewOrb: View
+    private lateinit var tvEngineBadge: TextView
+    private lateinit var tvStateLabel: TextView
+    private lateinit var cardMascot: View
+    private lateinit var mascotMain: MascotView
+    private lateinit var mascotSettings: MascotView
+    private lateinit var tvMascotName: TextView
+    private lateinit var tvMascotTone: TextView
+    private lateinit var tvMascotBubble: TextView
+    private lateinit var btnMascotToggle: TextView
+    private lateinit var btnToggleMascot2: TextView
+    private lateinit var cardError: View
+    private lateinit var tvErrorCard: TextView
+    private lateinit var etGeminiModel: EditText
+    private lateinit var charGrid: LinearLayout
+    private lateinit var tvPersonaInfo: TextView
+
     private var currentTab = 0
+    private var chatBusy = false
+    private var currentMascotState = MascotBus.State.IDLE
+
+    private val engineChips: List<Pair<Int, String>> by lazy {
+        listOf(
+            R.id.engAuto to "auto",
+            R.id.engGemini to "Gemini",
+            R.id.engGroq to "Groq",
+            R.id.engOpenRouter to "OpenRouter",
+            R.id.engOpenAI to "OpenAI"
+        )
+    }
+
+    private val mascotListener: (MascotBus.Event) -> Unit = { ev ->
+        runOnUiThread {
+            if (!chatBusy) {
+                val line = ev.text ?: Characters.current(this).persona.line(ev.mood)
+                setMascotBubbleState(ev.state, line)
+            }
+        }
+    }
 
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = object : Runnable {
@@ -67,8 +115,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WingTapLog.init(this)
         setContentView(R.layout.activity_main)
 
         tvAccessibility = findViewById(R.id.tvAccessibility)
@@ -98,6 +149,23 @@ class MainActivity : AppCompatActivity() {
         tvMemory = findViewById(R.id.tvMemory)
         cbAiMode = findViewById(R.id.cbAiMode)
         tvAiMode = findViewById(R.id.tvAiMode)
+
+        viewOrb = findViewById(R.id.viewOrb)
+        tvEngineBadge = findViewById(R.id.tvEngineBadge)
+        tvStateLabel = findViewById(R.id.tvStateLabel)
+        cardMascot = findViewById(R.id.cardMascot)
+        mascotMain = findViewById(R.id.mascotMain)
+        mascotSettings = findViewById(R.id.mascotSettings)
+        tvMascotName = findViewById(R.id.tvMascotName)
+        tvMascotTone = findViewById(R.id.tvMascotTone)
+        tvMascotBubble = findViewById(R.id.tvMascotBubble)
+        btnMascotToggle = findViewById(R.id.btnMascotToggle)
+        btnToggleMascot2 = findViewById(R.id.btnToggleMascot2)
+        cardError = findViewById(R.id.cardError)
+        tvErrorCard = findViewById(R.id.tvErrorCard)
+        etGeminiModel = findViewById(R.id.etGeminiModel)
+        charGrid = findViewById(R.id.charGrid)
+        tvPersonaInfo = findViewById(R.id.tvPersonaInfo)
 
         tabBtnAssistant.setOnClickListener { selectTab(0) }
         tabBtnAlerts.setOnClickListener { selectTab(1) }
@@ -135,6 +203,39 @@ class MainActivity : AppCompatActivity() {
             refreshMemory()
             toast("기억한 명령을 모두 지웠어요")
         }
+        findViewById<Button>(R.id.btnShowLog).setOnClickListener { showLog() }
+        findViewById<Button>(R.id.btnSaveModel).setOnClickListener { saveModelFromInput() }
+        findViewById<View>(R.id.btnErrorClose).setOnClickListener { showErrorCard(null) }
+
+        btnMascotToggle.setOnClickListener { toggleMascot() }
+        btnToggleMascot2.setOnClickListener { toggleMascot() }
+
+        for ((id, value) in engineChips) {
+            findViewById<TextView>(id).setOnClickListener { setEngineOverride(value) }
+        }
+
+        val presets = listOf(
+            R.id.modelPreset1 to "gemini-3.8-flash",
+            R.id.modelPreset2 to "gemini-3.6-flash",
+            R.id.modelPreset3 to "gemini-3.5-flash-lite"
+        )
+        for ((id, model) in presets) {
+            findViewById<TextView>(id).setOnClickListener {
+                etGeminiModel.setText(model)
+                Prefs.setGeminiModel(this, model)
+                toast("Gemini 모델: $model")
+                refreshStatus()
+            }
+        }
+        etGeminiModel.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_SEND) {
+                saveModelFromInput()
+                true
+            } else {
+                false
+            }
+        }
+
         btnSendChat.setOnClickListener { sendChat() }
         etChat.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -180,7 +281,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         etApiKey.setText(Prefs.getApiKey(this))
+        etGeminiModel.setText(Prefs.getGeminiModel(this))
         ReminderScheduler.ensureChannel(this)
+        tvChat.text = ChatAssistant.greeting(this)
+        buildCharacterGrid()
+        refreshCharacterUi()
+        restyleEngineChips()
         refreshReminders()
         refreshMemory()
         selectTab(Prefs.getTab(this))
@@ -188,16 +294,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        MascotBus.addListener(mascotListener)
         refreshHandler.post(refreshRunnable)
+        refreshCharacterUi()
     }
 
     override fun onPause() {
         super.onPause()
+        MascotBus.removeListener(mascotListener)
         refreshHandler.removeCallbacks(refreshRunnable)
     }
 
     // ------------------------------------------------------------------
-    // 탭 (💬 비서 / 🔔 알림·예약 / ⚙️ 설정)
+    // 탭 (💬 비서 / 🔔 알림·예약 / ⚙️ 설정) — 다크 글래스 알약 탭
     // ------------------------------------------------------------------
 
     private fun selectTab(tab: Int) {
@@ -206,10 +315,264 @@ class MainActivity : AppCompatActivity() {
         panelAssistant.visibility = if (currentTab == 0) View.VISIBLE else View.GONE
         panelAlerts.visibility = if (currentTab == 1) View.VISIBLE else View.GONE
         panelSettings.visibility = if (currentTab == 2) View.VISIBLE else View.GONE
-        tabBtnAssistant.alpha = if (currentTab == 0) 1.0f else 0.5f
-        tabBtnAlerts.alpha = if (currentTab == 1) 1.0f else 0.5f
-        tabBtnSettings.alpha = if (currentTab == 2) 1.0f else 0.5f
+        val ch = Characters.current(this)
+        val accent = Characters.softAccent(ch.colorInt)
+        val tabs = listOf(tabBtnAssistant, tabBtnAlerts, tabBtnSettings)
+        for ((i, tv) in tabs.withIndex()) {
+            val on = i == currentTab
+            restyleChip(
+                tv,
+                fill = if (on) 0xFF1B2B47.toInt() else 0xFF0C1424.toInt(),
+                stroke = if (on) accent else 0xFF24354F.toInt(),
+                strokeDp = if (on) 1.5f else 1f,
+                textColor = if (on) 0xFFEAF1FB.toInt() else 0xFF93A6C2.toInt()
+            )
+        }
         scrollMain.post { scrollMain.scrollTo(0, 0) }
+    }
+
+    // ------------------------------------------------------------------
+    // 마스코트 캐릭터 · 성향
+    // ------------------------------------------------------------------
+
+    private fun buildCharacterGrid() {
+        charGrid.removeAllViews()
+        val chars = Characters.all(this)
+        var row: LinearLayout? = null
+        for ((idx, ch) in chars.withIndex()) {
+            if (idx % 3 == 0) {
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(6) }
+                }
+                charGrid.addView(row)
+            }
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx % 3 != 2) rightMargin = dp(6)
+                }
+                tag = ch.id
+                setOnClickListener { selectCharacter(ch.id) }
+            }
+            val img = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(loadAssetBitmap("characters/${ch.image}"))
+            }
+            val nameTv = TextView(this).apply {
+                text = "${ch.name} ${ch.glyph}"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(0xFFEAF1FB.toInt())
+            }
+            val toneTv = TextView(this).apply {
+                text = ch.persona.style
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(0xFF93A6C2.toInt())
+            }
+            tile.addView(img)
+            tile.addView(nameTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+            tile.addView(toneTv)
+            row?.addView(tile)
+        }
+    }
+
+    private fun restyleCharacterGrid() {
+        val cur = Characters.current(this).id
+        for (r in 0 until charGrid.childCount) {
+            val row = charGrid.getChildAt(r) as? ViewGroup ?: continue
+            for (i in 0 until row.childCount) {
+                val tile = row.getChildAt(i) ?: continue
+                val id = tile.tag as? String ?: continue
+                val ch = Characters.byId(this, id)
+                val selected = id == cur
+                restyleTile(
+                    tile,
+                    fill = if (selected) 0xFF1B2B47.toInt() else 0xFF131F35.toInt(),
+                    stroke = if (selected) ch.colorInt else 0xFF24354F.toInt(),
+                    strokeDp = if (selected) 2f else 1f
+                )
+            }
+        }
+    }
+
+    private fun restyleTile(v: View, fill: Int, stroke: Int, strokeDp: Float) {
+        val l = v.paddingLeft
+        val t = v.paddingTop
+        val r = v.paddingRight
+        val b = v.paddingBottom
+        v.background = glassDrawable(fill, stroke, strokeDp, 16f)
+        v.setPadding(l, t, r, b)
+    }
+
+    private fun loadAssetBitmap(path: String): android.graphics.Bitmap? {
+        return try {
+            assets.open(path).use { BitmapFactory.decodeStream(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun refreshCharacterUi() {
+        if (!::mascotMain.isInitialized) return
+        val ch = Characters.current(this)
+        val accent = Characters.softAccent(ch.colorInt)
+        mascotMain.setCharacter(ch)
+        mascotSettings.setCharacter(ch)
+        tvMascotName.text = "${ch.name} ${ch.glyph}"
+        tvMascotTone.text = ch.persona.tone
+        if (currentMascotState == MascotBus.State.IDLE) {
+            tvMascotBubble.text = Characters.line(this, "greeting")
+        }
+        tvPersonaInfo.text = "${ch.name} (${ch.glyph}) · ${ch.persona.style}\n${ch.persona.tone}\n\"${ch.persona.line("greeting")}\""
+        val vis = Prefs.isMascotVisible(this)
+        mascotMain.visibility = if (vis) View.VISIBLE else View.GONE
+        btnMascotToggle.text = if (vis) "숨기기" else "보이기"
+        btnToggleMascot2.text = if (vis) "캐릭터 숨기기" else "캐릭터 보이기"
+
+        // 색: 캐릭터 대표색을 보내기 버튼 · 말풍선 · 마스코트 카드 테두리에 즉시 반영
+        btnSendChat.backgroundTintList = ColorStateList.valueOf(ch.colorInt)
+        btnSendChat.setTextColor(0xFF061325.toInt())
+        tvMascotBubble.setTextColor(accent)
+        val pad = listOf(cardMascot.paddingLeft, cardMascot.paddingTop, cardMascot.paddingRight, cardMascot.paddingBottom)
+        cardMascot.background = glassDrawable(0xFF0C1424.toInt(), accent, 1.2f, 20f)
+        cardMascot.setPadding(pad[0], pad[1], pad[2], pad[3])
+        restyleCharacterGrid()
+        if (::tabBtnAssistant.isInitialized) selectTab(currentTab)
+    }
+
+    private fun selectCharacter(id: String) {
+        Prefs.setCharacterId(this, id)
+        val ch = Characters.current(this)
+        refreshCharacterUi()
+        setMascotBubbleState(MascotBus.State.DONE, ch.persona.line("greeting"))
+        toast("${ch.name} ${ch.glyph}로 바꿨어요 — 색·얼굴·말투가 바로 바뀌었어요")
+        OverlayService.requestRefresh(this)
+        refreshHandler.postDelayed({
+            if (currentMascotState == MascotBus.State.DONE) setMascotBubbleState(MascotBus.State.IDLE, null)
+        }, 1700)
+    }
+
+    private fun toggleMascot() {
+        val next = !Prefs.isMascotVisible(this)
+        Prefs.setMascotVisible(this, next)
+        refreshCharacterUi()
+        OverlayService.requestRefresh(this)
+        toast(if (next) "캐릭터를 보여 줄게요" else "캐릭터를 숨겼어요 — 설정에서 다시 켤 수 있어요")
+    }
+
+    private fun setMascotBubbleState(state: MascotBus.State, line: String?) {
+        currentMascotState = state
+        mascotMain.setState(state)
+        mascotSettings.setState(state)
+        viewOrb.backgroundTintList = ColorStateList.valueOf(MascotBus.stateColor(state))
+        tvStateLabel.text = when (state) {
+            MascotBus.State.IDLE -> "대기"
+            MascotBus.State.LISTENING -> "듣는 중"
+            MascotBus.State.WORKING -> "일하는 중"
+            MascotBus.State.DONE -> "완료"
+            MascotBus.State.ERROR -> "오류"
+        }
+        tvStateLabel.setTextColor(
+            if (state == MascotBus.State.ERROR) ContextCompat.getColor(this, R.color.wing_rose)
+            else ContextCompat.getColor(this, R.color.wing_faint)
+        )
+        if (line != null) tvMascotBubble.text = line
+    }
+
+    private fun showErrorCard(msg: String?) {
+        if (msg.isNullOrBlank()) {
+            cardError.visibility = View.GONE
+        } else {
+            tvErrorCard.text = msg
+            cardError.visibility = View.VISIBLE
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 다크 글래스 스타일 도우미
+    // ------------------------------------------------------------------
+
+    private fun glassDrawable(fill: Int, stroke: Int, strokeDp: Float, radiusDp: Float): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(fill)
+            setStroke((strokeDp * resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
+    }
+
+    private fun restyleChip(v: TextView, fill: Int, stroke: Int, strokeDp: Float, textColor: Int) {
+        val l = v.paddingLeft
+        val t = v.paddingTop
+        val r = v.paddingRight
+        val b = v.paddingBottom
+        v.background = glassDrawable(fill, stroke, strokeDp, 16f)
+        v.setPadding(l, t, r, b)
+        v.setTextColor(textColor)
+    }
+
+    // ------------------------------------------------------------------
+    // 연결 방식 · Gemini 모델
+    // ------------------------------------------------------------------
+
+    private fun restyleEngineChips() {
+        val cur = Prefs.getEngineOverride(this)
+        for ((id, value) in engineChips) {
+            val tv = findViewById<TextView>(id)
+            val on = cur == value
+            restyleChip(
+                tv,
+                fill = if (on) 0xFF1B2B47.toInt() else 0xFF131F35.toInt(),
+                stroke = if (on) 0xFF7DD3FC.toInt() else 0xFF24354F.toInt(),
+                strokeDp = if (on) 1.5f else 1f,
+                textColor = if (on) 0xFF7DD3FC.toInt() else 0xFF93A6C2.toInt()
+            )
+        }
+    }
+
+    private fun setEngineOverride(value: String) {
+        Prefs.setEngineOverride(this, value)
+        restyleEngineChips()
+        refreshStatus()
+        val label = GeminiClient.ENGINE_LABELS[GeminiClient.normalizeOverride(value)] ?: value
+        toast("연결 방식: $label")
+    }
+
+    private fun saveModelFromInput() {
+        val raw = etGeminiModel.text?.toString()?.trim().orEmpty()
+        val migrated = GeminiClient.migrateModel(raw)
+        Prefs.setGeminiModel(this, migrated)
+        etGeminiModel.setText(migrated)
+        hideKeyboard()
+        val note = if (raw.isNotBlank() && raw != migrated) " (구모델이라 ${GeminiClient.DEFAULT_MODEL}로 바꿨어요)" else ""
+        toast("Gemini 모델: $migrated$note")
+        refreshStatus()
+    }
+
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.hideSoftInputFromWindow(etGeminiModel.windowToken, 0)
+            etGeminiModel.clearFocus()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showLog() {
+        val text = "📄 상세 로그 (${WingTapLog.logPath(this)})\n\n" + WingTapLog.recent(this, 60)
+        AlertDialog.Builder(this)
+            .setTitle("상세 로그")
+            .setMessage(text)
+            .setPositiveButton("닫기", null)
+            .show()
     }
 
     // ------------------------------------------------------------------
@@ -233,12 +596,16 @@ class MainActivity : AppCompatActivity() {
         tvNotificationCount.text = "모아둔 알림: ${count}개 · 최근 50개까지 보관"
 
         val key = Prefs.getApiKey(this)
-        val engine = GeminiClient.engineName(key)
+        val override = Prefs.getEngineOverride(this)
+        val model = Prefs.getGeminiModel(this)
+        val engine = GeminiClient.engineName(key, override)
+        tvEngineBadge.text = if (key.isBlank()) "오프라인" else engine
         tvKeyStatus.text = if (key.isBlank()) {
             "저장된 키 없음 · 지금은 0원 기본 모드로 동작해요 (Gemini AIza…/AQ.… · Groq gsk_… · OpenRouter sk-or-… · OpenAI sk-…)"
         } else {
-            val modelInfo = GeminiClient.modelInfo(key)
-            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 엔진: $engine ($modelInfo) · AI 모드 사용 가능"
+            val modelInfo = GeminiClient.modelInfo(key, override, model)
+            val modeNote = if (override == "auto") "자동 감지" else "직접 선택"
+            "✅ 키 저장됨 (${key.take(6)}…${key.takeLast(4)}) · 엔진: $engine ($modeNote) ($modelInfo) · AI 모드 사용 가능"
         }
         tvKeyStatus.setTextColor(ContextCompat.getColor(this, if (key.isBlank()) R.color.wing_warn else R.color.wing_ok))
 
@@ -368,10 +735,18 @@ class MainActivity : AppCompatActivity() {
     private fun summarizeNow() {
         btnSummarize.isEnabled = false
         tvSummary.text = "🔔 알림을 정리하는 중…"
+        setMascotBubbleState(MascotBus.State.WORKING, Characters.line(this, "working"))
         lifecycleScope.launch {
             val text = NotificationSummarizer.summarize(this@MainActivity)
             btnSummarize.isEnabled = true
             tvSummary.text = text
+            if (text.startsWith("⚠")) {
+                showErrorCard(ErrorCards.stripPrefix(text.lineSequence().firstOrNull().orEmpty()))
+                setMascotBubbleState(MascotBus.State.ERROR, Characters.line(this@MainActivity, "error"))
+            } else {
+                showErrorCard(null)
+                setMascotBubbleState(MascotBus.State.DONE, Characters.line(this@MainActivity, "done"))
+            }
             try {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("🔔 알림 요약")
@@ -440,7 +815,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------
-    // Gemini 키
+    // AI 키
     // ------------------------------------------------------------------
 
     private fun saveKey() {
@@ -468,6 +843,7 @@ class MainActivity : AppCompatActivity() {
             cbAiMode.isChecked = false
             Prefs.setGeminiMode(this, false)
         }
+        hideKeyboard()
         refreshStatus()
     }
 
@@ -485,16 +861,33 @@ class MainActivity : AppCompatActivity() {
         val text = etChat.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
         etChat.setText("")
+        showErrorCard(null)
         appendChat("🧑 시온: $text")
         btnSendChat.isEnabled = false
+        chatBusy = true
+        setMascotBubbleState(MascotBus.State.WORKING, Characters.line(this, "thinking"))
         lifecycleScope.launch {
             val reply = try {
                 ChatAssistant.reply(this@MainActivity, text)
             } catch (e: Exception) {
-                "⚠️ 처리 중 문제가 생겼어요: ${e.message ?: e.javaClass.simpleName}"
+                WingTapLog.logException("chat", e)
+                "⚠️ ${ErrorCards.of(ErrorCards.DEFAULT)}"
             }
-            appendChat("🪽 WingTap: $reply")
+            val ch = Characters.current(this@MainActivity)
+            appendChat("${ch.name} ${ch.glyph}: $reply")
             btnSendChat.isEnabled = true
+            chatBusy = false
+            if (reply.startsWith("⚠")) {
+                showErrorCard(ErrorCards.stripPrefix(reply.lineSequence().firstOrNull().orEmpty()))
+                setMascotBubbleState(MascotBus.State.ERROR, ch.persona.line("error"))
+            } else {
+                setMascotBubbleState(MascotBus.State.DONE, ch.persona.line("done"))
+                refreshHandler.postDelayed({
+                    if (!chatBusy && currentMascotState == MascotBus.State.DONE) {
+                        setMascotBubbleState(MascotBus.State.IDLE, Characters.line(this@MainActivity, "greeting"))
+                    }
+                }, 1800)
+            }
             refreshStatus()
         }
     }

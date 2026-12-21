@@ -17,7 +17,12 @@ sealed class UiAction {
     data class Wait(val ms: Long) : UiAction()
 }
 
-data class GeminiResult(val say: String, val actions: List<UiAction>, val done: Boolean = false)
+data class GeminiResult(
+    val say: String,
+    val actions: List<UiAction>,
+    val done: Boolean = false,
+    val errorKind: String? = null
+)
 
 object GeminiClient {
     private const val TAG = "WingTapGemini"
@@ -25,6 +30,20 @@ object GeminiClient {
     const val DEFAULT_MODEL = "gemini-3.8-flash"
     // 2026년 12월 Google AI Studio 현역 안정(Stable) 모델 — 404(종료)면 이 순서로 자동 폴백
     val MODELS = listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+    // 종료된 구세대 모델 — 저장돼 있으면 gemini-3.8-flash로 자동 마이그레이션
+    val RETIRED_MODELS = setOf(
+        "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro",
+        "gemini-2.0-flash", "gemini-2.0-flash-lite",
+        "gemini-1.5-flash", "gemini-1.5-flash-8b", "gemini-1.5-pro"
+    )
+    val ENGINE_OVERRIDES = listOf("auto", "Gemini", "Groq", "OpenRouter", "OpenAI")
+    val ENGINE_LABELS = mapOf(
+        "auto" to "자동 감지",
+        "Gemini" to "Gemini",
+        "Groq" to "Groq",
+        "OpenRouter" to "OpenRouter",
+        "OpenAI" to "OpenAI"
+    )
 
     /** Groq (무료 키 gsk_... 로 시작) — OpenAI 호환 Chat Completions API */
     const val GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -77,26 +96,69 @@ object GeminiClient {
         isGroqKey(apiKey) || isOpenRouterKey(apiKey) || isOpenAIKey(apiKey)
 
     /** 키 접두사로 어느 AI 엔진을 쓸지 정한다. (gsk_ → Groq, sk-or- → OpenRouter, sk- → OpenAI, 그 외 → Gemini) */
-    fun engineName(apiKey: String): String = when {
+    fun apiEngine(apiKey: String): String = when {
         isGroqKey(apiKey) -> "Groq"
         isOpenRouterKey(apiKey) -> "OpenRouter"
         isOpenAIKey(apiKey) -> "OpenAI"
         else -> "Gemini"
     }
 
-    /** UI 상태에 표시할 엔진별 모델 안내. */
-    fun modelInfo(apiKey: String): String = when {
-        isGroqKey(apiKey) -> "비전 $GROQ_VISION_MODEL · 텍스트 $GROQ_TEXT_MODEL"
-        isOpenRouterKey(apiKey) -> "${OPENROUTER_VISION_MODELS[0]} → 무료 qwen3-vl-8b:free 폴백"
-        isOpenAIKey(apiKey) -> OPENAI_TEXT_MODEL
-        else -> DEFAULT_MODEL
+    /** 설정에서 직접 고른 연결 방식(override)을 "auto"|"Gemini"|"Groq"|"OpenRouter"|"OpenAI" 로 정리한다. */
+    fun normalizeOverride(value: String?): String {
+        val v = value?.trim().orEmpty()
+        return ENGINE_OVERRIDES.firstOrNull { it.equals(v, ignoreCase = true) } ?: "auto"
     }
 
-    private fun chatConfig(apiKey: String): ChatConfig? = when {
-        isGroqKey(apiKey) -> ChatConfig(
+    /** 자동이면 키 접두사로, 수동으로 골랐으면 그 엔진을 쓴다. */
+    fun engineFor(apiKey: String, override: String = "auto"): String {
+        val ov = normalizeOverride(override)
+        if (ov != "auto") return ov
+        return apiEngine(apiKey)
+    }
+
+    /** 키와 수동 선택을 함께 반영한 엔진 이름. */
+    fun engineName(apiKey: String, override: String = "auto"): String = engineFor(apiKey, override)
+
+    /** 종료된 구모델(gemini-2.5-flash·gemini-2.0-flash 등)인지 판단. */
+    fun isRetiredModel(model: String?): Boolean {
+        val m = model?.trim()?.lowercase().orEmpty()
+        if (m.isEmpty()) return true
+        if (MODELS.contains(m)) return false
+        if (RETIRED_MODELS.contains(m)) return true
+        return Regex("^gemini-[12](?:[.\\-]|\$)").containsMatchIn(m)
+    }
+
+    /** 저장된 모델이 구모델이거나 비어 있으면 최신 기본 모델(gemini-3.8-flash)로 바꾼다. */
+    fun migrateModel(model: String?): String {
+        val m = model?.trim().orEmpty()
+        return if (isRetiredModel(m)) DEFAULT_MODEL else m
+    }
+
+    /** 요청 모델 → 404(종료·없음)면 gemini-3.8-flash → 3.6-flash → 3.5-flash-lite 순으로 폴백. */
+    fun modelCandidates(model: String?): List<String> {
+        val m = migrateModel(model)
+        val idx = MODELS.indexOf(m)
+        return if (idx >= 0) MODELS.drop(idx) else listOf(m) + MODELS.filter { it != m }
+    }
+
+    /** UI 상태에 표시할 엔진별 모델 안내. */
+    fun modelInfo(apiKey: String, override: String = "auto", geminiModel: String = DEFAULT_MODEL): String {
+        return when (engineFor(apiKey, override)) {
+            "Groq" -> "비전 $GROQ_VISION_MODEL · 텍스트 $GROQ_TEXT_MODEL"
+            "OpenRouter" -> "${OPENROUTER_VISION_MODELS[0]} → 무료 qwen3-vl-8b:free 폴백"
+            "OpenAI" -> OPENAI_TEXT_MODEL
+            else -> {
+                val c = modelCandidates(geminiModel)
+                if (c.size > 1) "${c[0]} (폴백 ${c.drop(1).joinToString(" → ")})" else c[0]
+            }
+        }
+    }
+
+    private fun chatConfig(apiKey: String, override: String = "auto"): ChatConfig? = when (engineFor(apiKey, override)) {
+        "Groq" -> ChatConfig(
             "Groq", GROQ_URL, listOf(GROQ_VISION_MODEL), GROQ_TEXT_MODELS, jsonMode = true
         )
-        isOpenRouterKey(apiKey) -> ChatConfig(
+        "OpenRouter" -> ChatConfig(
             "OpenRouter", OPENROUTER_URL, OPENROUTER_VISION_MODELS, OPENROUTER_TEXT_MODELS,
             jsonMode = false,
             extraHeaders = mapOf(
@@ -104,17 +166,22 @@ object GeminiClient {
                 "X-Title" to "WingTap"
             )
         )
-        isOpenAIKey(apiKey) -> ChatConfig(
+        "OpenAI" -> ChatConfig(
             "OpenAI", OPENAI_URL, listOf(OPENAI_VISION_MODEL), OPENAI_TEXT_MODELS, jsonMode = true
         )
         else -> null
     }
 
-    /** Plain text request (chat / notification summary). Returns (success, textOrError). */
-    fun generatePlain(apiKey: String, prompt: String): Pair<Boolean, String> {
+    /** Plain text request (chat / notification summary). Returns (success, textOrFriendlyError). */
+    fun generatePlain(
+        apiKey: String,
+        prompt: String,
+        engineOverride: String = "auto",
+        geminiModel: String = DEFAULT_MODEL
+    ): Pair<Boolean, String> {
         val key = apiKey.trim()
-        if (key.isBlank()) return false to "API 키 없음"
-        val chat = chatConfig(key)
+        if (key.isBlank()) return false to ErrorCards.of(ErrorCards.NO_KEY)
+        val chat = chatConfig(key, engineOverride)
         if (chat != null) {
             val body = JSONObject()
                 .put(
@@ -123,7 +190,10 @@ object GeminiClient {
                 )
                 .put("temperature", 0.3)
                 .put("max_completion_tokens", 1200)
-            return callOpenAiCompat(key, chat, body, chat.textModels)
+            val (ok, text) = callOpenAiCompat(key, chat, body, chat.textModels)
+            if (ok) return true to text
+            WingTapLog.log("ai", "generatePlain ${chat.name}: $text")
+            return false to ErrorCards.friendly(text)
         }
         val body = JSONObject()
             .put(
@@ -137,7 +207,10 @@ object GeminiClient {
             )
             .put("generationConfig", JSONObject().put("temperature", 0.3).put("maxOutputTokens", 1200))
             .toString()
-        return callWithModels(key, body)
+        val (ok, text) = callWithModels(key, body, geminiModel)
+        if (ok) return true to text
+        WingTapLog.log("ai", "generatePlain Gemini: $text")
+        return false to ErrorCards.friendly(text)
     }
 
     /** Vision multi-step request: screenshot + overall goal + history -> say + actions + done. */
@@ -148,10 +221,12 @@ object GeminiClient {
         history: List<String> = emptyList(),
         step: Int = 1,
         maxSteps: Int = 6,
-        memoryHint: String = ""
+        memoryHint: String = "",
+        engineOverride: String = "auto",
+        geminiModel: String = DEFAULT_MODEL
     ): GeminiResult {
         val key = apiKey.trim()
-        if (key.isBlank()) return GeminiResult("API 키가 없어요", emptyList())
+        if (key.isBlank()) return GeminiResult(ErrorCards.of(ErrorCards.NO_KEY), emptyList(), errorKind = ErrorCards.NO_KEY)
         val prompt = buildString {
             append("너는 안드로이드 스마트폰을 대신 조종하는 비서 'WingTap'이다.\n")
             append("첨부된 이미지는 지금 폰 화면 스크린샷이다. 사용자의 목표를 끝까지 이루기 위해 '이번 단계'에서 할 동작을 JSON 하나로만 답해라. 설명 문장 없이 JSON만 출력해라.\n")
@@ -184,7 +259,7 @@ object GeminiClient {
             append("예시: {\"say\":\"유튜브를 열게요\",\"done\":false,\"actions\":[{\"type\":\"tap\",\"x\":...},{\"type\":\"wait\",\"ms\":1500}]}\n")
         }
         val imageBase64 = bitmapToBase64Jpeg(screen)
-        val chat = chatConfig(key)
+        val chat = chatConfig(key, engineOverride)
         if (chat != null) {
             // OpenAI 호환 비전(Groq · OpenRouter · OpenAI): image_url 에 data:image/jpeg;base64,... 전달
             val content = JSONArray()
@@ -201,9 +276,15 @@ object GeminiClient {
                 .put("max_completion_tokens", 2048)
             if (chat.jsonMode) chatBody.put("response_format", JSONObject().put("type", "json_object"))
             val (ok, text) = callOpenAiCompat(key, chat, chatBody, chat.visionModels)
-            if (!ok) return GeminiResult("⚠️ ${chat.name} 오류: ${text.take(160)}", emptyList())
+            if (!ok) {
+                WingTapLog.log("ai", "vision ${chat.name}: $text")
+                return GeminiResult(ErrorCards.friendly(text), emptyList(), errorKind = ErrorCards.kindOf(text))
+            }
             return parseResult(text)
-                ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
+                ?: run {
+                    WingTapLog.log("ai", "vision ${chat.name} parse fail: ${text.take(400)}")
+                    GeminiResult(ErrorCards.of(ErrorCards.PARSE), emptyList(), errorKind = ErrorCards.PARSE)
+                }
         }
         val parts = JSONArray()
         parts.put(JSONObject().put("text", prompt))
@@ -220,13 +301,19 @@ object GeminiClient {
                 JSONObject().put("temperature", 0.1).put("responseMimeType", "application/json")
             )
             .toString()
-        val (ok, text) = callWithModels(key, body)
-        if (!ok) return GeminiResult("⚠️ Gemini 오류: ${text.take(160)}", emptyList())
+        val (ok, text) = callWithModels(key, body, geminiModel)
+        if (!ok) {
+            WingTapLog.log("ai", "vision Gemini: $text")
+            return GeminiResult(ErrorCards.friendly(text), emptyList(), errorKind = ErrorCards.kindOf(text))
+        }
         return parseResult(text)
-            ?: GeminiResult("⚠️ 응답을 해석하지 못했어요: ${text.take(120)}", emptyList())
+            ?: run {
+                WingTapLog.log("ai", "vision Gemini parse fail: ${text.take(400)}")
+                GeminiResult(ErrorCards.of(ErrorCards.PARSE), emptyList(), errorKind = ErrorCards.PARSE)
+            }
     }
 
-    /** OpenAI 호환 Chat Completions 호출(Groq · OpenRouter · OpenAI). 모델을 순서대로 시도하고 (success, textOrError)를 돌려준다. */
+    /** OpenAI 호환 Chat Completions 호출(Groq · OpenRouter · OpenAI). 모델을 순서대로 시도하고 (success, textOrRawError)를 돌려준다. */
     private fun callOpenAiCompat(
         apiKey: String,
         chat: ChatConfig,
@@ -241,7 +328,7 @@ object GeminiClient {
                 if (code in 200..299) {
                     val text = extractChatText(resp)
                     if (text.isNotBlank()) return true to text
-                    lastError = "빈 응답"
+                    lastError = "빈 답 (empty response)"
                     continue
                 }
                 lastError = "HTTP $code " + errorMessage(resp)
@@ -252,11 +339,11 @@ object GeminiClient {
                         low.contains("decommissioned") || low.contains("no longer supported") ||
                         low.contains("not a valid model"))
                 if (modelMissing) continue
-                // 크레딧 부족(402)·모델 없음(404)·한도(429)면 다음 모델(무료 모델 포함)로 폴백
-                if (code == 402 || code == 404 || code == 429) continue
+                // 크레딧 부족(402)·모델 없음(404)이면 다음 모델(무료 모델 포함)로 폴백
+                if (code == 402 || code == 404) continue
                 return false to lastError
             } catch (e: Exception) {
-                lastError = e.message ?: e.javaClass.simpleName
+                lastError = (e.message ?: e.javaClass.simpleName) + " (" + e.javaClass.simpleName + ")"
                 Log.w(TAG, "${chat.name} $model failed", e)
             }
         }
@@ -312,16 +399,16 @@ object GeminiClient {
         }
     }
 
-    private fun callWithModels(apiKey: String, body: String): Pair<Boolean, String> {
+    private fun callWithModels(apiKey: String, body: String, geminiModel: String = DEFAULT_MODEL): Pair<Boolean, String> {
         var lastError = "알 수 없는 오류"
-        for (model in MODELS) {
+        for (model in modelCandidates(geminiModel)) {
             val url = BASE + model + ":generateContent"
             try {
                 val (code, resp) = post(url, apiKey, body)
                 if (code in 200..299) {
                     val text = extractText(resp)
                     if (text.isNotBlank()) return true to text
-                    lastError = "빈 응답"
+                    lastError = "빈 답 (empty response)"
                     continue
                 }
                 lastError = "HTTP $code " + errorMessage(resp)
@@ -331,7 +418,7 @@ object GeminiClient {
                 if (isModelMissing(code, lastError)) continue
                 return false to lastError
             } catch (e: Exception) {
-                lastError = e.message ?: e.javaClass.simpleName
+                lastError = (e.message ?: e.javaClass.simpleName) + " (" + e.javaClass.simpleName + ")"
                 Log.w(TAG, "$model failed", e)
             }
         }

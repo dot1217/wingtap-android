@@ -87,12 +87,17 @@ object NotificationSummarizer {
         if (list.isEmpty()) return NotificationStore.offlineSummary(list)
         val key = Prefs.getApiKey(context)
         if (preferAi && key.isNotBlank()) {
-            val engine = GeminiClient.engineName(key)
+            val engine = GeminiClient.engineName(key, Prefs.getEngineOverride(context))
             val (ok, body) = withContext(Dispatchers.IO) {
-                GeminiClient.generatePlain(key, buildPrompt(list))
+                GeminiClient.generatePlain(
+                    key, buildPrompt(list),
+                    engineOverride = Prefs.getEngineOverride(context),
+                    geminiModel = Prefs.getGeminiModel(context)
+                )
             }
             if (ok && body.isNotBlank()) return "🤖 $engine 알림 요약\n\n" + body.trim()
-            return "⚠️ AI 요약에 실패했어요 (${body.take(120)})\n0원 기본 요약으로 대신 정리했어요.\n\n" +
+            // body는 이미 짧은 한국어 한 줄 오류 안내
+            return "⚠️ ${ErrorCards.stripPrefix(ErrorCards.friendly(body))}\n0원 기본 요약으로 대신 정리했어요.\n\n" +
                 NotificationStore.offlineSummary(list)
         }
         return NotificationStore.offlineSummary(list)
@@ -108,9 +113,9 @@ object ChatAssistant {
         val ok = ReminderScheduler.schedule(ctx, r)
         val whenText = SimpleDateFormat("M월 d일 (E) a h:mm", Locale.KOREA).format(Date(r.triggerAt))
         return if (ok) {
-            "⏰ 예약 알림을 등록했어요!\n· 시간: $whenText\n· 내용: ${r.message}\n시간이 되면 알림으로 알려줄게!"
+            "${Characters.line(ctx, "done")}\n⏰ 예약 알림을 등록했어요!\n· 시간: $whenText\n· 내용: ${r.message}\n시간이 되면 알림으로 알려줄게!"
         } else {
-            "⚠️ 예약 알림을 걸지 못했어요. 알림 권한을 확인해 주세요."
+            "${Characters.line(ctx, "error")}\n⚠️ 예약 알림을 걸지 못했어요. 알림 권한을 확인해 주세요."
         }
     }
 
@@ -119,24 +124,33 @@ object ChatAssistant {
         return "· $whenText — ${r.message}"
     }
 
-    fun helpText(): String =
+    fun helpText(ctx: Context): String =
         "🪽 WingTap 사용법\n" +
             "· 🔔 \"알림 요약해줘\" — 모아둔 알림을 정리해 줘\n" +
             "· ⏰ \"10분 뒤에 물 마시라고 알려줘\", \"오후 7시에 게임하라고 알려줘\" — 예약 알림\n" +
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" / \"메모 보여줘\" — 메모 저장·확인\n" +
             "· 🚀 \"유튜브 켜\", \"크롬 켜\", \"카톡 켜\", \"설정 켜\" — 앱 실행\n" +
             "· ⬅️ \"뒤로 가\", \"홈으로\", \"위로 올려\", \"아래로 내려\", \"화면 꺼\" — 폰 조종\n" +
-            "· 🤖 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!"
+            "· 🤖 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) 키를 넣으면 화면을 보고 버튼을 눌러 주는 AI 모드 + 대화가 돼!\n" +
+            "· 🎭 설정에서 캐릭터를 바꾸면 말투와 색이 바뀌어 (지금은 ${Characters.current(ctx).name})."
 
-    private fun offlineFallback(): String =
-        "지금은 AI API 키가 없어서 오프라인으로 답하고 있어.\n" +
+    fun greeting(ctx: Context): String {
+        val ch = Characters.current(ctx)
+        return "${ch.name} ${ch.glyph}: ${Characters.line(ctx, "greeting")}\n\n\"알림 요약해줘\", \"10분 뒤에 물 마시라고 알려줘\", \"메모해줘: 수학 숙제 12쪽\" 처럼 말해 봐!"
+    }
+
+    private fun offlineFallback(ctx: Context): String {
+        val ch = Characters.current(ctx)
+        return "${Characters.line(ctx, "greeting")}\n" +
+            "지금은 AI API 키가 없어서 오프라인으로 답하고 있어.\n" +
             "이런 건 바로 해줄 수 있어:\n" +
             "· 🔔 \"알림 요약해줘\" — 모아둔 알림 정리\n" +
             "· ⏰ \"10분 뒤에 물 마시라고 알려줘\" — 예약 알림\n" +
             "· 📝 \"메모해줘: 수학 숙제 12쪽\" — 메모 저장\n" +
             "· 📋 \"메모 보여줘\" — 메모 확인\n" +
             "· 🚀 \"유튜브 켜\", \"뒤로 가\", \"위로 올려\" — 폰 조종\n" +
-            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) API 키를 넣어 줘!"
+            "더 똑똑한 대화를 원하면 WingTap 메인 화면에서 Gemini(AIza…/AQ.…), Groq(gsk_…), OpenRouter(sk-or-…), OpenAI(sk-…) API 키를 넣어 줘! (${ch.name}의 말투로 대화할게)"
+    }
 
     private fun memoListText(ctx: Context): String {
         val notes = NotesStore.list(ctx)
@@ -161,6 +175,7 @@ object ChatAssistant {
     suspend fun reply(ctx: Context, userText: String): String {
         val text = userText.trim()
         if (text.isEmpty()) return ""
+        val ch = Characters.current(ctx)
         val squash = text.replace(" ", "").lowercase()
 
         // 0) "다시 해줘" → 마지막 성공 명령을 로컬 기억에서 꺼내 다시 실행
@@ -201,7 +216,7 @@ object ChatAssistant {
                 .trim()
             if (body.isBlank()) return "📝 저장할 내용을 같이 적어 줘. 예) 메모해줘: 수학 숙제 12쪽"
             val count = NotesStore.add(ctx, body)
-            return "📝 메모 저장 완료! (지금 메모 ${count}개)\n\"$body\""
+            return "${Characters.line(ctx, "done")}\n📝 메모 저장 완료! (지금 메모 ${count}개)\n\"$body\""
         }
 
         // 3) 알림 요약
@@ -209,18 +224,18 @@ object ChatAssistant {
             return NotificationSummarizer.summarize(ctx)
         }
 
-        // 4) 간단한 오프라인 대화
+        // 4) 간단한 오프라인 대화 (캐릭터 성향 반영)
         when {
             squash.contains("안녕") || squash == "하이" || squash == "hello" ->
-                return "안녕! 나는 WingTap이야 🪽 알림 요약, 예약 알림, 메모, 폰 조종 다 도와줄게. 뭐부터 해볼까?"
+                return "${ch.name} ${ch.glyph}: ${Characters.line(ctx, "greeting")}\n알림 요약, 예약 알림, 메모, 폰 조종 다 도와줄게. 뭐부터 해볼까?"
             squash.contains("몇시") || squash.contains("시간알려") ->
                 return "🕐 지금은 " + SimpleDateFormat("a h시 mm분", Locale.KOREA).format(Date()) + " 이에요."
             squash.contains("오늘몇일") || squash.contains("무슨요일") || squash.contains("오늘이무슨") ->
                 return "📅 오늘은 " + SimpleDateFormat("yyyy년 M월 d일 (E)", Locale.KOREA).format(Date()) + " 이에요."
             squash.contains("도움말") || squash == "help" || squash.contains("뭐할수있어") || squash.contains("뭐할줄") ->
-                return helpText()
+                return helpText(ctx)
             squash.contains("고마워") || squash.contains("잘했") ->
-                return "천만에! 또 필요하면 불러 줘 ㅎㅎ"
+                return "${Characters.line(ctx, "done")} 또 필요하면 불러 줘!"
         }
 
         // 5) 폰 조종 기본 명령 (앱 실행·뒤로·홈·스크롤·입력) — 복합 명령은 순서대로 실행
@@ -239,11 +254,18 @@ object ChatAssistant {
             return basic
         }
 
-        // 6) Gemini 키가 있으면 대화
+        // 6) AI 키가 있으면 캐릭터 성향대로 대화
         val key = Prefs.getApiKey(ctx)
         if (key.isNotBlank()) {
             val prompt = buildString {
-                append("너는 초등학교 5학년 '시온'이의 안드로이드 비서 'WingTap'이야. 한국어 반말로 친구처럼 짧고 다정하게 답해(2~4문장). ")
+                append("너는 초등학교 5학년 '시온'이의 안드로이드 비서 'WingTap'이야. ")
+                append("지금은 마스코트 캐릭터 '${ch.name}'(${ch.glyph})로 말하는 중이야. ")
+                append("캐릭터 성향: ${ch.persona.tone}. 말투: ${ch.persona.style}. ")
+                if (ch.persona.style.contains("존댓말")) {
+                    append("시온에게 정중한 존댓말로 짧고 차분하게 답해(2~4문장). ")
+                } else {
+                    append("시온에게 친구처럼 반말로 짧고 다정하게 답해(2~4문장). ")
+                }
                 append("이 대화는 시온이의 WingTap 앱 채팅창에서 온 거야. 이모지도 가끔 섞어. ")
                 append("알림 요약, 예약 알림 등록, 메모 저장은 앱이 직접 처리하니 너는 일반 질문에 답하면 돼. ")
                 append("지금 시각: ").append(SimpleDateFormat("yyyy년 M월 d일 (E) a h:mm", Locale.KOREA).format(Date())).append(". ")
@@ -252,11 +274,19 @@ object ChatAssistant {
                 if (hint.isNotBlank()) append(hint).append(" ")
                 append("\n\n시온: ").append(text)
             }
-            val engine = GeminiClient.engineName(key)
-            val (ok, answer) = withContext(Dispatchers.IO) { GeminiClient.generatePlain(key, prompt) }
+            val engine = GeminiClient.engineName(key, Prefs.getEngineOverride(ctx))
+            val (ok, answer) = withContext(Dispatchers.IO) {
+                GeminiClient.generatePlain(
+                    key, prompt,
+                    engineOverride = Prefs.getEngineOverride(ctx),
+                    geminiModel = Prefs.getGeminiModel(ctx)
+                )
+            }
             if (ok && answer.isNotBlank()) return "🤖 $answer"
-            return "⚠️ ${engine}와 연결이 안 됐어 (${answer.take(100)})\n오프라인으로 답할게.\n\n" + offlineFallback()
+            // answer는 이미 짧은 한국어 한 줄 오류 안내
+            WingTapLog.log("chat", "reply fail ($engine): $answer")
+            return "⚠️ ${ErrorCards.stripPrefix(ErrorCards.friendly(answer))}\n${Characters.line(ctx, "error")}\n오프라인으로 답할게.\n\n" + offlineFallback(ctx)
         }
-        return offlineFallback()
+        return offlineFallback(ctx)
     }
 }
