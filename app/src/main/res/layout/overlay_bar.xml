@@ -22,29 +22,47 @@
             android:layout_height="wrap_content"
             android:paddingLeft="4dp"
             android:paddingTop="8dp"
-            android:paddingRight="4dp"
+            android:paddingRight="2dp"
             android:paddingBottom="8dp"
             android:text="⠿"
-            android:textColor="@color/wing_sub"
+            android:textColor="@color/wing_faint"
             android:textSize="20sp" />
+
+        <View
+            android:id="@+id/viewOrb"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_marginLeft="2dp"
+            android:background="@drawable/bg_orb"
+            android:backgroundTint="@color/wing_sky" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="5dp"
+            android:layout_marginRight="2dp"
+            android:text="WingTap"
+            android:textColor="@color/wing_text"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvMic"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginLeft="2dp"
-            android:paddingLeft="4dp"
+            android:paddingLeft="3dp"
             android:paddingTop="4dp"
-            android:paddingRight="4dp"
+            android:paddingRight="3dp"
             android:paddingBottom="4dp"
             android:text="🎤"
-            android:textSize="22sp" />
+            android:textSize="19sp" />
 
         <EditText
             android:id="@+id/etCommand"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="4dp"
+            android:layout_marginLeft="2dp"
             android:layout_marginRight="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_input"
@@ -52,27 +70,26 @@
             android:imeOptions="actionDone"
             android:inputType="text"
             android:maxLines="1"
-            android:paddingLeft="10dp"
-            android:paddingTop="7dp"
-            android:paddingRight="8dp"
-            android:paddingBottom="7dp"
+            android:paddingLeft="9dp"
+            android:paddingTop="6dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="6dp"
             android:textColor="@color/wing_text"
-            android:textColorHint="@color/wing_sub"
-            android:textSize="14sp" />
+            android:textColorHint="@color/wing_faint"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/tvRun"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_pill"
-            android:backgroundTint="@color/wing_teal"
+            android:background="@drawable/bg_pill_sky"
             android:paddingLeft="10dp"
-            android:paddingTop="9dp"
+            android:paddingTop="8dp"
             android:paddingRight="10dp"
-            android:paddingBottom="9dp"
+            android:paddingBottom="8dp"
             android:text="▶"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textColor="@color/wing_ink"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
@@ -81,14 +98,13 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="4dp"
             android:background="@drawable/bg_pill"
-            android:backgroundTint="@color/wing_mint"
             android:paddingLeft="9dp"
-            android:paddingTop="9dp"
+            android:paddingTop="8dp"
             android:paddingRight="9dp"
-            android:paddingBottom="9dp"
+            android:paddingBottom="8dp"
             android:text="■"
-            android:textColor="@color/wing_navy"
-            android:textSize="14sp"
+            android:textColor="@color/wing_rose"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -119,13 +135,12 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="4dp"
             android:background="@drawable/bg_pill"
-            android:backgroundTint="@color/wing_mint"
             android:paddingLeft="9dp"
             android:paddingTop="5dp"
             android:paddingRight="9dp"
             android:paddingBottom="5dp"
             android:text="⚡ 기본"
-            android:textColor="@color/wing_navy"
+            android:textColor="@color/wing_sky"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -135,13 +150,12 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="4dp"
             android:background="@drawable/bg_pill"
-            android:backgroundTint="@color/wing_mint"
             android:paddingLeft="9dp"
             android:paddingTop="5dp"
             android:paddingRight="9dp"
             android:paddingBottom="5dp"
             android:text="✕"
-            android:textColor="@color/wing_navy"
+            android:textColor="@color/wing_sub"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

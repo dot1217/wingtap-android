@@ -5,31 +5,141 @@
     android:background="@color/wing_bg"
     android:orientation="vertical">
 
-    <!-- 머리말 -->
+    <!-- 머리말: 상태 오브 · 제목 · 엔진 배지 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingLeft="16dp"
         android:paddingTop="12dp"
         android:paddingRight="16dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="2dp">
+
+        <View
+            android:id="@+id/viewOrb"
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:background="@drawable/bg_orb"
+            android:backgroundTint="@color/wing_sky" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🪽 WingTap"
-            android:textColor="@color/wing_navy"
-            android:textSize="26sp"
+            android:layout_marginLeft="8dp"
+            android:text="WingTap"
+            android:textColor="@color/wing_text"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="match_parent"
+            android:id="@+id/tvEngineBadge"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:text="0원으로 쓰는 안드로이드 AI 비서 · 말하거나 글씨로 시키면 화면을 보고 대신 눌러줘요"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_pill"
+            android:paddingLeft="9dp"
+            android:paddingTop="3dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="3dp"
+            android:text="오프라인"
+            android:textColor="@color/wing_sky"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tvStateLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="대기"
+            android:textColor="@color/wing_faint"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 마스코트 캐릭터 스트립 (상태별 표정 · 말풍선 · 숨기기 토글) -->
+    <LinearLayout
+        android:id="@+id/cardMascot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginRight="12dp"
+        android:background="@drawable/bg_glass"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp">
+
+        <com.dot1217.wingtap.MascotView
+            android:id="@+id/mascotMain"
+            android:layout_width="58dp"
+            android:layout_height="62dp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvMascotName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="치즈 ㅊ"
+                    android:textColor="@color/wing_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvMascotTone"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="밝고 당차고 능동적 · 반말"
+                    android:textColor="@color/wing_sub"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvMascotBubble"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="뭐 도와줄까? 바로 해 줄게!"
+                android:textColor="@color/wing_sky"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnMascotToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_pill"
+            android:paddingLeft="9dp"
+            android:paddingTop="6dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="6dp"
+            android:text="숨기기"
             android:textColor="@color/wing_sub"
-            android:textSize="12sp" />
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- 탭 3개: 💬 비서 / 🔔 알림·예약 / ⚙️ 설정 -->
@@ -38,46 +148,52 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
-        android:paddingTop="4dp"
+        android:paddingTop="6dp"
         android:paddingRight="12dp"
         android:paddingBottom="4dp">
 
-        <com.google.android.material.button.MaterialButton
+        <TextView
             android:id="@+id/tabBtnAssistant"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginRight="4dp"
             android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:gravity="center"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
             android:text="💬 비서"
-            android:textSize="12sp" />
+            android:textColor="@color/wing_text"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
-        <com.google.android.material.button.MaterialButton
+        <TextView
             android:id="@+id/tabBtnAlerts"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginLeft="4dp"
             android:layout_marginRight="4dp"
             android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:gravity="center"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
             android:text="🔔 알림·예약"
-            android:textSize="12sp" />
+            android:textColor="@color/wing_text"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
-        <com.google.android.material.button.MaterialButton
+        <TextView
             android:id="@+id/tabBtnSettings"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginLeft="4dp"
             android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:gravity="center"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
             android:text="⚙️ 설정"
-            android:textSize="12sp" />
+            android:textColor="@color/wing_text"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <ScrollView
@@ -141,7 +257,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:lineSpacingExtra="3dp"
-                            android:text="🪽 WingTap: 안녕! 나는 WingTap이야.&#10;&quot;알림 요약해줘&quot;, &quot;10분 뒤에 물 마시라고 알려줘&quot;, &quot;메모해줘: 수학 숙제 12쪽&quot; 처럼 말해 봐!"
+                            android:text="치즈 ㅊ: 뭐 도와줄까? 바로 해 줄게!"
                             android:textColor="@color/wing_text"
                             android:textSize="13sp" />
                     </ScrollView>
@@ -168,7 +284,7 @@
                             android:paddingRight="12dp"
                             android:paddingBottom="9dp"
                             android:textColor="@color/wing_text"
-                            android:textColorHint="@color/wing_sub"
+                            android:textColorHint="@color/wing_faint"
                             android:textSize="14sp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -176,11 +292,55 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginLeft="6dp"
+                            android:backgroundTint="@color/wing_sky"
                             android:minWidth="0dp"
                             android:paddingLeft="14dp"
                             android:paddingRight="14dp"
-                            android:text="보내기" />
+                            android:text="보내기"
+                            android:textColor="@color/wing_ink" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- 짧은 한국어 한 줄 오류 카드 (다크 글래스 · 장밋빛 얇은 테두리) -->
+                <LinearLayout
+                    android:id="@+id/cardError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_error_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="10dp"
+                    android:paddingRight="6dp"
+                    android:paddingBottom="10dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="⚠"
+                        android:textColor="@color/wing_rose"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvErrorCard"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:layout_weight="1"
+                        android:text=""
+                        android:textColor="@color/wing_rose"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/btnErrorClose"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:padding="6dp"
+                        android:text="✕"
+                        android:textColor="@color/wing_sub"
+                        android:textSize="13sp" />
                 </LinearLayout>
 
                 <!-- 빠른 예시 칩 -->
@@ -266,7 +426,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="켜면 다른 앱 위에 조종 바가 떠요.&#10;🎤 말하기 · ⠿ 잡고 옮기기 · ▶ 실행 · ■ 중지 · ⚡기본 / 🤖AI 모드 토글"
+                        android:text="켜면 다른 앱 위에 다크 글래스 조종 바와 작은 캐릭터 마스코트가 떠요.&#10;🎤 말하기 · ⠿ 잡고 옮기기 · 실행 · ■ 중지 · ⚡기본 / 🤖AI 모드 토글 · 캐릭터 드래그 이동(두 번 탭 숨기기)"
                         android:textColor="@color/wing_sub"
                         android:textSize="12sp" />
 
@@ -289,7 +449,6 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- 알림 요약 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -348,7 +507,6 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <!-- 예약 알림 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -387,7 +545,7 @@
                         android:paddingRight="12dp"
                         android:paddingBottom="10dp"
                         android:textColor="@color/wing_text"
-                        android:textColorHint="@color/wing_sub"
+                        android:textColorHint="@color/wing_faint"
                         android:textSize="14sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -455,7 +613,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="키가 없어도 0원 기본 모드로 동작해요. 키를 넣으면 화면을 보고 여러 단계를 이어서 조종하는 AI 모드, 알림 AI 요약, AI 대화가 열려요.&#10;· Gemini: aistudio.google.com/apikey (AIza… / AQ.…) — gemini-3.8-flash → 3.6-flash → 3.5-flash-lite 폴백&#10;· Groq: console.groq.com (gsk_…, 신용카드 필요 없음) — 비전 qwen/qwen3.8-27b · 텍스트 openai/gpt-oss-120b&#10;· OpenRouter: openrouter.ai/keys (sk-or-…) — google/gemini-2.5-flash → 무료 qwen/qwen3-vl-8b-instruct:free 폴백&#10;· OpenAI: platform.openai.com/api-keys (sk-…) — gpt-4o-mini&#10;접두사로 자동 연결: gsk_→Groq, sk-or-→OpenRouter, sk-→OpenAI, 그 외→Gemini."
+                        android:text="키가 없어도 0원 기본 모드로 동작해요. 키를 넣으면 화면을 보고 여러 단계를 이어서 조종하는 AI 모드, 알림 AI 요약, AI 대화가 열려요.&#10;· Gemini: aistudio.google.com/apikey (AIza… / AQ.…) — gemini-3.8-flash → 3.6-flash → 3.5-flash-lite 폴백&#10;· Groq: console.groq.com (gsk_…, 신용카드 필요 없음) — 비전 qwen/qwen3.8-27b · 텍스트 openai/gpt-oss-120b&#10;· OpenRouter: openrouter.ai/keys (sk-or-…) — google/gemini-2.5-flash → 무료 qwen/qwen3-vl-8b-instruct:free 폴백&#10;· OpenAI: platform.openai.com/api-keys (sk-…) — gpt-4o-mini&#10;접두사로 자동 연결: gsk_→Groq, sk-or-→OpenRouter, sk-→OpenAI, 그 외→Gemini. 아래에서 연결 방식을 직접 고를 수도 있어요."
                         android:textColor="@color/wing_sub"
                         android:textSize="12sp" />
 
@@ -472,7 +630,7 @@
                         android:paddingRight="12dp"
                         android:paddingBottom="10dp"
                         android:textColor="@color/wing_text"
-                        android:textColorHint="@color/wing_sub"
+                        android:textColorHint="@color/wing_faint"
                         android:textSize="14sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -491,11 +649,214 @@
                         android:textColor="@color/wing_warn"
                         android:textSize="13sp" />
 
+                    <!-- 연결 방식 (자동 감지 / 수동 엔진 선택) -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="연결 방식"
+                        android:textColor="@color/wing_faint"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/engAuto"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_pill"
+                                android:paddingLeft="11dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="11dp"
+                                android:paddingBottom="7dp"
+                                android:text="자동 감지"
+                                android:textColor="@color/wing_sub"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/engGemini"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="6dp"
+                                android:background="@drawable/bg_pill"
+                                android:paddingLeft="11dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="11dp"
+                                android:paddingBottom="7dp"
+                                android:text="Gemini"
+                                android:textColor="@color/wing_sub"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/engGroq"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="6dp"
+                                android:background="@drawable/bg_pill"
+                                android:paddingLeft="11dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="11dp"
+                                android:paddingBottom="7dp"
+                                android:text="Groq"
+                                android:textColor="@color/wing_sub"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/engOpenRouter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="6dp"
+                                android:background="@drawable/bg_pill"
+                                android:paddingLeft="11dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="11dp"
+                                android:paddingBottom="7dp"
+                                android:text="OpenRouter"
+                                android:textColor="@color/wing_sub"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/engOpenAI"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="6dp"
+                                android:background="@drawable/bg_pill"
+                                android:paddingLeft="11dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="11dp"
+                                android:paddingBottom="7dp"
+                                android:text="OpenAI"
+                                android:textColor="@color/wing_sub"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                    <!-- Gemini 모델 직접 입력 + 프리셋 -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Gemini 모델"
+                        android:textColor="@color/wing_faint"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etGeminiModel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:hint="gemini-3.8-flash"
+                            android:imeOptions="actionDone"
+                            android:inputType="textNoSuggestions"
+                            android:maxLines="1"
+                            android:paddingLeft="12dp"
+                            android:paddingTop="9dp"
+                            android:paddingRight="12dp"
+                            android:paddingBottom="9dp"
+                            android:textColor="@color/wing_text"
+                            android:textColorHint="@color/wing_faint"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSaveModel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="14dp"
+                            android:paddingRight="14dp"
+                            android:text="저장"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/modelPreset1"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill"
+                            android:paddingLeft="10dp"
+                            android:paddingTop="6dp"
+                            android:paddingRight="10dp"
+                            android:paddingBottom="6dp"
+                            android:text="3.8 flash"
+                            android:textColor="@color/wing_sub"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/modelPreset2"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp"
+                            android:background="@drawable/bg_pill"
+                            android:paddingLeft="10dp"
+                            android:paddingTop="6dp"
+                            android:paddingRight="10dp"
+                            android:paddingBottom="6dp"
+                            android:text="3.6 flash"
+                            android:textColor="@color/wing_sub"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/modelPreset3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp"
+                            android:background="@drawable/bg_pill"
+                            android:paddingLeft="10dp"
+                            android:paddingTop="6dp"
+                            android:paddingRight="10dp"
+                            android:paddingBottom="6dp"
+                            android:text="3.5 lite"
+                            android:textColor="@color/wing_sub"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="구모델(gemini-2.5-flash 등)은 자동으로 gemini-3.8-flash로 바뀌어요. Gemini 엔진일 때만 쓰여요."
+                        android:textColor="@color/wing_faint"
+                        android:textSize="11sp" />
+
                     <CheckBox
                         android:id="@+id/cbAiMode"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="🤖 AI 모드로 폰 조종 (키가 있을 때 화면을 보고 여러 단계 실행)"
                         android:textColor="@color/wing_text"
                         android:textSize="13sp" />
@@ -508,6 +869,77 @@
                         android:text=""
                         android:textColor="@color/wing_sub"
                         android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- 캐릭터 · 성향 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🎭 캐릭터 · 성향"
+                        android:textColor="@color/wing_text"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="마음에 드는 캐릭터를 고르면 색·얼굴·말투가 바로 바뀌고 저장돼요. 캐릭터마다 성격과 말투(반말·존댓말)가 달라요. AI 마우스 커서는 컴퓨터 전용이라 모바일에는 없어요."
+                        android:textColor="@color/wing_sub"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.dot1217.wingtap.MascotView
+                            android:id="@+id/mascotSettings"
+                            android:layout_width="74dp"
+                            android:layout_height="78dp" />
+
+                        <TextView
+                            android:id="@+id/tvPersonaInfo"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="10dp"
+                            android:layout_weight="1"
+                            android:lineSpacingExtra="3dp"
+                            android:text="치즈 (ㅊ) · 반말"
+                            android:textColor="@color/wing_text"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/charGrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/btnToggleMascot2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_pill"
+                        android:gravity="center"
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp"
+                        android:text="캐릭터 숨기기"
+                        android:textColor="@color/wing_text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- 권한 -->
@@ -662,9 +1094,17 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:lineSpacingExtra="4dp"
-                        android:text="① ⚙️ 설정 탭에서 권한 4개를 위에서부터 차례로 켜요.&#10;② 💬 비서 탭에서 '▶ 플로팅 바 켜기'를 누르면 화면 위에 🪽 바가 떠요.&#10;③ 기본 모드(⚡): &quot;유튜브 켜&quot;, &quot;크롬 켜&quot;, &quot;카톡 켜&quot;, &quot;설정 켜&quot;, &quot;뒤로 가&quot;, &quot;홈으로&quot;, &quot;위로 올려&quot;, &quot;아래로 내려&quot;, &quot;화면 꺼&quot;, &quot;입력 안녕&quot;, &quot;유튜브에서 로블록스 검색해줘&quot;&#10;④ 복합 명령: &quot;유튜브 켜서 검색하고 영상 틀어줘&quot;처럼 이어서 말하면 순서대로 실행해요.&#10;⑤ AI 모드(🤖): Gemini(AIza…/AQ.…) · Groq(gsk_…) · OpenRouter(sk-or-…) · OpenAI(sk-…) 키를 넣으면 화면을 캡처해 AI가 좌표를 찾아 직접 눌러요. 최대 6단계까지 이어서 실행해요.&#10;⑥ &quot;알림 요약해줘&quot; — 모아둔 알림을 앱별·중요도별로 정리해 줘요.&#10;⑦ &quot;10분 뒤에 물 마시라고 알려줘&quot; — 시간이 되면 알림으로 알려줘요.&#10;⑧ 키가 없어도 ③④⑥⑦과 메모는 모두 0원으로 동작해요."
+                        android:text="① ⚙️ 설정 탭에서 권한 4개를 위에서부터 차례로 켜요.&#10;② 💬 비서 탭에서 '▶ 플로팅 바 켜기'를 누르면 화면 위에 🪽 바와 캐릭터 마스코트가 떠요.&#10;③ 기본 모드(⚡): &quot;유튜브 켜&quot;, &quot;크롬 켜&quot;, &quot;카톡 켜&quot;, &quot;설정 켜&quot;, &quot;뒤로 가&quot;, &quot;홈으로&quot;, &quot;위로 올려&quot;, &quot;아래로 내려&quot;, &quot;화면 꺼&quot;, &quot;입력 안녕&quot;, &quot;유튜브에서 로블록스 검색해줘&quot;&#10;④ 복합 명령: &quot;유튜브 켜서 검색하고 영상 틀어줘&quot;처럼 이어서 말하면 순서대로 실행해요.&#10;⑤ AI 모드(🤖): Gemini(AIza…/AQ.…) · Groq(gsk_…) · OpenRouter(sk-or-…) · OpenAI(sk-…) 키를 넣으면 화면을 캡처해 AI가 좌표를 찾아 직접 눌러요. 최대 6단계까지 이어서 실행해요.&#10;⑥ &quot;알림 요약해줘&quot; — 모아둔 알림을 앱별·중요도별로 정리해 줘요.&#10;⑦ &quot;10분 뒤에 물 마시라고 알려줘&quot; — 시간이 되면 알림으로 알려줘요.&#10;⑧ 키가 없어도 ③④⑥⑦과 메모는 모두 0원으로 동작해요."
                         android:textColor="@color/wing_text"
                         android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnShowLog"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="📄 상세 로그 보기 (오류 원인은 여기에만 기록돼요)" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
