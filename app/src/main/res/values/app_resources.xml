@@ -5,20 +5,49 @@
     <string name="accessibility_service_description">WingTap이 화면을 캡처하고, 대신 터치·스와이프·뒤로 가기·텍스트 입력을 실행하려면 이 접근성 서비스가 필요합니다. 화면 내용은 폰 밖으로 나가지 않으며, AI API 키(Gemini · Groq · OpenRouter · OpenAI)를 넣은 AI 모드에서만 명령을 처리할 때 선택된 AI API로 전송됩니다.</string>
     <string name="notification_listener_label">WingTap 알림 모으기</string>
 
-    <color name="wing_navy">#101828</color>
-    <color name="wing_teal">#0E9F8A</color>
-    <color name="wing_mint">#D9F7F1</color>
-    <color name="wing_bg">#F4F7FB</color>
-    <color name="wing_card">#FFFFFF</color>
-    <color name="wing_stroke">#C9D4E3</color>
-    <color name="wing_text">#182230</color>
-    <color name="wing_sub">#5B6B7F</color>
-    <color name="wing_warn">#B54708</color>
-    <color name="wing_ok">#067647</color>
+    <!-- v2.0 Skydive 다크 글래스 팔레트 (PC v2.0과 동일) -->
+    <color name="wing_navy">#0B1220</color>
+    <color name="wing_teal">#7DD3FC</color>
+    <color name="wing_mint">#131F35</color>
+    <color name="wing_bg">#0B1220</color>
+    <color name="wing_card">#131F35</color>
+    <color name="wing_stroke">#24354F</color>
+    <color name="wing_text">#EAF1FB</color>
+    <color name="wing_sub">#93A6C2</color>
+    <color name="wing_faint">#61748F</color>
+    <color name="wing_warn">#FCD34D</color>
+    <color name="wing_ok">#6EE7B7</color>
+    <color name="wing_rose">#FDA4AF</color>
+    <color name="wing_sky">#7DD3FC</color>
+    <color name="wing_ink">#061325</color>
+    <color name="wing_glass">#0C1424</color>
+    <color name="wing_glass_hi">#131F35</color>
+    <color name="wing_glass_dim">#1B2B47</color>
+    <color name="wing_input">#101B2F</color>
 
-    <style name="Theme.WingTap" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/wing_teal</item>
-        <item name="android:statusBarColor">@color/wing_navy</item>
+    <style name="Theme.WingTap" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/wing_sky</item>
+        <item name="colorOnPrimary">@color/wing_ink</item>
+        <item name="colorPrimaryContainer">@color/wing_glass_dim</item>
+        <item name="colorOnPrimaryContainer">@color/wing_text</item>
+        <item name="colorSecondary">@color/wing_sky</item>
+        <item name="colorOnSecondary">@color/wing_ink</item>
+        <item name="colorSecondaryContainer">@color/wing_glass_dim</item>
+        <item name="colorOnSecondaryContainer">@color/wing_text</item>
+        <item name="colorSurface">@color/wing_card</item>
+        <item name="colorOnSurface">@color/wing_text</item>
+        <item name="colorSurfaceVariant">@color/wing_glass_dim</item>
+        <item name="colorOnSurfaceVariant">@color/wing_sub</item>
+        <item name="colorOutline">@color/wing_stroke</item>
+        <item name="colorError">@color/wing_rose</item>
+        <item name="android:colorBackground">@color/wing_bg</item>
         <item name="android:windowBackground">@color/wing_bg</item>
+        <item name="android:statusBarColor">@color/wing_navy</item>
+        <item name="android:navigationBarColor">@color/wing_navy</item>
+        <item name="colorControlNormal">@color/wing_sub</item>
+        <item name="colorControlActivated">@color/wing_sky</item>
+        <item name="android:textColorPrimary">@color/wing_text</item>
+        <item name="android:textColorSecondary">@color/wing_sub</item>
+        <item name="android:textColorHint">@color/wing_faint</item>
     </style>
 </resources>
